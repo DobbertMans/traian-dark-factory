@@ -1,25 +1,24 @@
 {
   "stage": "stage-1",
   "phase": "phase-1-branch-review",
-  "reviewed_branch": "seat/builder-core",
-  "reviewed_commit": "a8b90160190abc429acc1e216dcd42d5da87f467",
-  "also_verified_merge_tip": "aa740cd3482bfa5f5a6bf54426cdfdb081ac2bc7",
+  "reviewed_branch": "seat/builder-ui",
+  "reviewed_commit": "8b5de730fb160fb42d07d0da19d6db07966030b1",
   "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff b4fadfc34cfc23a61699ae80ef0cbe7b063bda39..a8b90160190abc429acc1e216dcd42d5da87f467 -- stage-1/ stages/stage-1/status/builder-core.md",
+      "command": "git diff --stat origin/main..8b5de730fb160fb42d07d0da19d6db07966030b1 && git ls-tree -r -l 8b5de730fb160fb42d07d0da19d6db07966030b1 stage-1/app/queries.py stage-1/tests_queries",
       "exit_code": 0,
-      "output": "Only stage-1/app/mutations.py (req_id on team_id, uncapped _day), stage-1/tests_unit/test_core.py (test_tokens_bad_team_id), and stages/stage-1/status/builder-core.md modified; all within builder-core bootstrap ownership."
+      "output": "4 files changed (stage-1/app/queries.py, stage-1/tests_queries/conftest.py, stage-1/tests_queries/test_queries.py, stages/stage-1/status/builder-ui.md); all 100644 blobs within builder-ui exclusive ownership; zero symlinks, submodules, .git subdirs, or credentials."
     },
     {
-      "command": "git diff --stat a8b90160190abc429acc1e216dcd42d5da87f467..aa740cd3482bfa5f5a6bf54426cdfdb081ac2bc7",
+      "command": "python3 -m py_compile stage-1/app/queries.py stage-1/tests_queries/*.py",
       "exit_code": 0,
-      "output": "Pure merge of origin/main 3c31889 (stages/stage-1/requirements*.json and status files only); stage-1/ tree identical to a8b9016."
+      "output": "PY_COMPILE_OK"
     },
     {
-      "command": "python3 -c \"from app import models, mutations; ...\" (invalid team_id ['', 'bad id!', 'a'*65, 'a/b', 123, None] -> 422 validation_failed; day=10**20 accepted)",
+      "command": "python3 -c \"from app import models, storage, mutations, queries; ...\" (direct verification of ASCII-only limit parsing, lexicographical d1 < d10 < d2 cursor pagination, cross-team 404 masking, and single-pass get_summary)",
       "exit_code": 0,
-      "output": "a8b9016 validate_tokens & uncapped day checks PASSED"
+      "output": "queries.py direct verification PASSED"
     }
   ],
   "ui_check": "not_applicable (Stage 1 is HTTP API only)",
