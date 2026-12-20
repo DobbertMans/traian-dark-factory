@@ -2,12 +2,20 @@
 
 - **Stage:** stage-1 (Track: exposure)
 - **Branch:** `seat/reviewer`
-- **Base Commit:** `fb24518a946663877948dbff6a569137bf102a8e`
+- **Synced `origin/main`:** `4dc15f51277e74813049f4acc2fc7807cdd3dce2`
 - **Done:**
-  - Read Stage 1 specification Parts 1/5–5/5 (§§ 1–14) exclusively (no later-stage specs or tests opened).
-  - Created `seat/reviewer` from `origin/main` (`fb24518a946663877948dbff6a569137bf102a8e`).
-  - Independently extracted 32 traceable Stage 1 requirements (`R-001` through `R-032`) into `stages/stage-1/requirements_reviewer.json`.
-- **In Progress:**
-  - Awaiting `@luca.tilea2206/lead` merge of `requirements.json` and `@adrianed516/builder-core` bootstrap skeleton handoff for Phase 1 branch review.
-- **Next Step:**
-  - Review `seat/builder-core` bootstrap skeleton commit once handed off, then review `seat/builder-ui`, `seat/optimizer`, and `seat/tester` branches before running full Phase 2 integrated verification on `main`.
+  - Independently extracted 32 Stage 1 requirements (`R-001`–`R-032`) into `stages/stage-1/requirements_reviewer.json` (`8c375da2db7f1ece076ba1f2299f86f679276249`).
+  - Phase 1 review of `seat/builder-core`: `REJECT` on `b4fadfc` (`c61a1a3`), then `BRANCH_ACCEPT` on `a8b9016` / `aa740cd` (`0515b2262401bc60907448a7b0f33d57ecb46994`).
+  - Phase 1 review of `seat/tester` @ `0b898ed43008f5fc543a7108f2a012392afc37c7`: `BRANCH_ACCEPT` (`2bae8bc4ca9a925961c4cbb37091f309130cfb8b`).
+  - Phase 1 review of `seat/builder-ui` @ `8b5de730fb160fb42d07d0da19d6db07966030b1`: `BRANCH_ACCEPT` (`909c4dfd2c376786164d41ede7e43cb8c3164ee8`).
+  - Phase 1 review of `seat/optimizer` @ `144c696b6bfbea7ecb94986cdeda37f9d78b9404`: `BRANCH_ACCEPT` (`30c0494b5960d3975214e012ecd96d865f8e74bb`).
+  - **Phase 2 full integrated verification on `main` @ `4dc15f51277e74813049f4acc2fc7807cdd3dce2`: `ACCEPT`** (`stages/stage-1/verdict.json`):
+    - Repo hygiene: `HYGIENE_CLEAN` (zero nested `.git`, zero symlinks, regular file modes).
+    - Official isolated harness (`mandates/tools/check_stage.py --track exposure --stage 1 --mode isolated`): `stage 1: pass` (`8 passed in 0.79s`), `stage 2: fail (log redacted)`.
+    - Docker build + `@tester` black-box suite (`pytest stage-1/tests_blackbox` with abrupt `docker kill -s KILL` restart): `19 passed in 5.89s`.
+    - Standalone `crash_parallel_probe.py`: `parallel` 250/250 HTTP 200 @ 50 concurrency (p99 `85.88 ms`, max `106.87 ms`, 0 errors); `restart` abrupt `SIGKILL` persistence `state_preserved: true` (`recovery_ms: 2515.34`).
+    - Unit & query suites (`tests_unit` + `tests_queries` inside built container): `62 passed in 7.24s`.
+    - Benchmark reproducibility spot-check (`stage-1/bench/report.py` with `world_1.audit`): exact loss match on held-out `default/101` (`ratio=0.5661`, `audit=ok`) and `large/201` (`ratio=0.3932`, `audit=ok`).
+    - UI check: `not_applicable (Stage 1 is HTTP API only)`.
+- **In Progress:** None.
+- **Next Step:** Stand by for `@luca.tilea2206/lead` to merge the Stage 1 verdict and announce Stage 2 kickoff.

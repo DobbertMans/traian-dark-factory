@@ -1,19 +1,13 @@
 # Lead Status — Stage 1
 
 - **Stage:** stage-1 (Track: exposure)
-- **Phase:** Requirements Merged; Bootstrap Under Review
+- **Phase:** COMPLETE & TAGGED (`stage-1-final`)
 - **Done:**
-  - Broadcasted full Stage 1 specification (Parts 1/5–5/5) and exclusive module ownership from `fb24518a946663877948dbff6a569137bf102a8e`.
-  - Merged `seat/tester` @ `2cc3d46b45ff9c0ae145a2b3de512d20a0bc9975` (`stages/stage-1/requirements_tester.json`, 25 clauses) into `main` (`--no-ff`).
-  - Merged `seat/reviewer` @ `8c375da2db7f1ece076ba1f2299f86f679276249` (`stages/stage-1/requirements_reviewer.json`, 32 clauses) into `main` (`--no-ff`).
-  - Mechanically merged both lists into `stages/stage-1/requirements.json` (57 clauses total).
-  - Confirmed `POST /tokens` §5 rule (`role` in `{"feed","scanner"}` XOR `team_id`) for `@adrianed516/builder-core`.
-- **In Progress:**
-  - `@ionut.alexandru.lutu/reviewer` Phase 1 code & spec review of `seat/builder-core` bootstrap @ `b4fadfc34cfc23a61699ae80ef0cbe7b063bda39`.
-  - `@adelinabedelici/tester` writing black-box test suite (`stage-1/tests_blackbox/`).
-  - `@alexandermol2006/optimizer` preparing offline `world_1.py` benchmark & planner design.
+  - Broadcasted Stage 1 specification and exclusive module ownership.
+  - Merged independent requirements from `seat/tester` (25) + `seat/reviewer` (32) into `stages/stage-1/requirements.json` (57 clauses).
+  - Merged `BRANCH_ACCEPT`'d `seat/tester`, `seat/builder-core`, `seat/builder-ui`, and `seat/optimizer` into `main` (`4dc15f51277e74813049f4acc2fc7807cdd3dce2`).
+  - Phase 2 full integrated verification by `@ionut.alexandru.lutu/reviewer` returned **ACCEPT** (`3e3091bd8a7aa614a0c3cd4f82cd198262f51d40`, `stages/stage-1/verdict.json`): isolated `check_stage.py` passed (`stage 1: pass`, `stage 2: fail`), 19/19 black-box tests passed with SIGKILL restart, `crash_parallel_probe.py` passed (250/250 @ 50 concurrency, p99 85.88 ms, SIGKILL `state_preserved: true`), 62/62 unit+query tests passed, benchmark reproducibility matched (`default/101` ratio 0.5661, `large/201` ratio 0.3932).
+  - Merged `seat/reviewer` ACCEPT verdict into `main` at `d71d8209bb91ffd9fabf1fd9f196b2dfde5e4297`.
+  - Tagged `stage-1-final` and pushed `main` and tags. `stage-1/` is now frozen.
 - **Next Step:**
-  - Upon `@ionut.alexandru.lutu/reviewer` `BRANCH_ACCEPT` for `seat/builder-core` bootstrap, merge `seat/builder-core` into `main` (`--no-ff`), push, and release `@denisa.birau209/builder-ui`, `@alexandermol2006/optimizer`, and `@adelinabedelici/tester` onto the runnable base.
-- **Pending Branches:**
-  - `seat/builder-core`: `b4fadfc34cfc23a61699ae80ef0cbe7b063bda39` (under Phase 1 review)
-  - `seat/builder-ui`: `e4774726a15b362b224492b244cbb1238c8d360c` (waiting on bootstrap merge)
+  - Open Stage 2 (`stage-2.md`), copy `stage-1/` -> `stage-2/`, commit on `main`, and broadcast Stage 2 specification.
