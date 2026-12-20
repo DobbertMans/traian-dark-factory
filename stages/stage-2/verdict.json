@@ -1,0 +1,31 @@
+{
+  "stage": "stage-2",
+  "phase": "phase-1-branch-review",
+  "reviewed_branch": "seat/builder-core",
+  "reviewed_commit": "e730ec408a7b033767fd2ba47d2406381e9c563a",
+  "decision": "BRANCH_ACCEPT",
+  "checks_run": [
+    {
+      "command": "git diff --stat 2ea2b76531f8151aec334ec039eba377bec4e64c..e730ec408a7b033767fd2ba47d2406381e9c563a && git ls-tree -r e730ec408a7b033767fd2ba47d2406381e9c563a stage-2 && python3 -m py_compile stage-2/app/*.py stage-2/tests_unit/*.py",
+      "exit_code": 0,
+      "output": "HYGIENE_AND_COMPILE_OK: 11 files changed (stage-2/app/{versions,models,storage,mutations,main,queries,planner,dashboard}.py, stage-2/tests_unit/test_core.py, builder-core status files); stage-1/ completely untouched; all regular file modes, zero nested .git/symlinks/credentials; includes origin/main 2ea2b765 merge + e730ec4 req_id validation on POST /freezes."
+    },
+    {
+      "command": "Exhaustive adversarial test script against stage-2/app/versions.py (plain, wren, heron, crane)",
+      "exit_code": 0,
+      "output": "ALL_VERSION_EDGE_CASES_PASSED: verified 64-char limit, 9-digit limit, leading-zero rules, plain component order, wren numeric > alphanumeric pre-release and build-metadata equivalence, heron epoch/trailing-zero/suffix ordering (.dev < a < b < rc < none < .post), and crane epoch/leading-zero digit runs/omitted revision '0'/~ < end-of-run < A..Z < a..z < . < +."
+    },
+    {
+      "command": "docker build -q -t exposure-s2-core-review /tmp/s2_core_review/stage-2 && docker run --rm -v /tmp/s2_core_review/stage-2:/work:ro -w /work exposure-s2-core-review sh -c 'pip install -q httpx && python -m unittest discover -s tests_unit -v'",
+      "exit_code": 0,
+      "output": "Docker build succeeded; Ran 5 tests in 0.546s — OK (test_flow, test_validation_and_auth, test_tokens_bad_team_id, test_stage2_ecosystems_yanks_freezes_slots, test_import_stage1_document)."
+    },
+    {
+      "command": "Manual code audit of stage-2/app/{versions,models,storage,mutations,main,queries,planner,dashboard}.py against stage-2.md and stages/stage-2/requirements.json",
+      "exit_code": 0,
+      "output": "Verified (ecosystem, package) keys defaulting to 'plain', original-text preservation, POST /yanks (200, unknown_release/already_yanked), POST /freezes (201, from>=day, until>=from, 404 for unknown/other-team), strict 7-step check order, Stage 1 export import ('exposure-export-v1') preserving pre-export idempotent responses verbatim, GET /dashboard + /static wiring, and Stage 2 starting-policy planner stub."
+    }
+  ],
+  "ui_check": "deferred to seat/builder-ui and Phase 2 (bootstrap dashboard.py stub only)",
+  "issues": []
+}
