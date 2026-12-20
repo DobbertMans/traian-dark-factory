@@ -205,6 +205,7 @@ def plan(view: View, day: int, slots: int, p: Params = DEFAULT) -> list[dict]:
     heapq.heapify(items)
     chosen = []          # (pkg, text, [deps])
     used = set()         # (dep, pkg) assigned
+    open_groups = set()  # (package, version key) of shareable packages that already hold a slot
     cost = 0
     while items and cost < slots:
         negv, _, kind, payload = heapq.heappop(items)
@@ -217,6 +218,7 @@ def plan(view: View, day: int, slots: int, p: Params = DEFAULT) -> list[dict]:
             pkg = payload
             st = state[pkg]
             ci, members = _best_group(st)
+            open_groups.add((pkg, st["cands"][ci][0]))
             chosen.append((pkg, st["cands"][ci][1], [st["pairs"][m][0] for m in members]))
             for m in members:
                 used.add((st["pairs"][m][0], pkg))
@@ -228,12 +230,19 @@ def plan(view: View, day: int, slots: int, p: Params = DEFAULT) -> list[dict]:
         singles.sort(key=lambda s: (s[0], s[1], s[2]))
         for negv, pkg, dep, i, cands in singles:
             if cost >= slots:
-                break
+                break               # full: everything left is optional, and none of it helps
             if (dep, pkg) in used:
                 continue
+            key = (pkg, cands[i][0])
+            free = pkg[0] != "plain" and key in open_groups     # joins a slot already paid for
+            if not free:
+                if cost >= slots:
+                    continue
+                cost += 1
+                if pkg[0] != "plain":
+                    open_groups.add(key)
             chosen.append((pkg, cands[i][1], [dep]))
             used.add((dep, pkg))
-            cost += 1
     out = []
     for pkg, text, deps in chosen:
         for dep in deps:

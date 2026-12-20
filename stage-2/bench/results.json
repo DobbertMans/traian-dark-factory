@@ -11,14 +11,14 @@
    "mean_ratio": 0.4802,
    "worst_ratio": 0.8413,
    "mean_score": 52.0,
-   "plan_max_s": 0.0221
+   "plan_max_s": 0.022
   },
   "held": {
    "n": 9,
    "mean_ratio": 0.4411,
    "worst_ratio": 0.7142,
    "mean_score": 55.9,
-   "plan_max_s": 0.0413
+   "plan_max_s": 0.0094
   }
  },
  "quarters": [
@@ -30,9 +30,9 @@
    "candidate_loss": 36021492,
    "ratio": 0.4174,
    "score": 58.3,
-   "plan_p50_s": 0.0042,
-   "plan_p99_s": 0.0142,
-   "plan_max_s": 0.0142,
+   "plan_p50_s": 0.0037,
+   "plan_p99_s": 0.0084,
+   "plan_max_s": 0.0084,
    "audit": "ok"
   },
   {
@@ -43,9 +43,9 @@
    "candidate_loss": 14835293,
    "ratio": 0.4422,
    "score": 55.8,
-   "plan_p50_s": 0.003,
-   "plan_p99_s": 0.009,
-   "plan_max_s": 0.009,
+   "plan_p50_s": 0.0026,
+   "plan_p99_s": 0.0082,
+   "plan_max_s": 0.0082,
    "audit": "ok"
   },
   {
@@ -56,9 +56,9 @@
    "candidate_loss": 19864724,
    "ratio": 0.3642,
    "score": 63.6,
-   "plan_p50_s": 0.0044,
-   "plan_p99_s": 0.0103,
-   "plan_max_s": 0.0103,
+   "plan_p50_s": 0.0038,
+   "plan_p99_s": 0.0086,
+   "plan_max_s": 0.0086,
    "audit": "ok"
   },
   {
@@ -69,9 +69,9 @@
    "candidate_loss": 16737891,
    "ratio": 0.2805,
    "score": 71.9,
-   "plan_p50_s": 0.0037,
-   "plan_p99_s": 0.0115,
-   "plan_max_s": 0.0115,
+   "plan_p50_s": 0.0035,
+   "plan_p99_s": 0.022,
+   "plan_max_s": 0.022,
    "audit": "ok"
   },
   {
@@ -82,9 +82,9 @@
    "candidate_loss": 22246323,
    "ratio": 0.3723,
    "score": 62.8,
-   "plan_p50_s": 0.0049,
-   "plan_p99_s": 0.0221,
-   "plan_max_s": 0.0221,
+   "plan_p50_s": 0.0041,
+   "plan_p99_s": 0.009,
+   "plan_max_s": 0.009,
    "audit": "ok"
   },
   {
@@ -95,9 +95,9 @@
    "candidate_loss": 14668672,
    "ratio": 0.4308,
    "score": 56.9,
-   "plan_p50_s": 0.0035,
-   "plan_p99_s": 0.0119,
-   "plan_max_s": 0.0119,
+   "plan_p50_s": 0.0031,
+   "plan_p99_s": 0.0072,
+   "plan_max_s": 0.0072,
    "audit": "ok"
   },
   {
@@ -109,8 +109,8 @@
    "ratio": 0.6926,
    "score": 30.7,
    "plan_p50_s": 0.0003,
-   "plan_p99_s": 0.0022,
-   "plan_max_s": 0.0022,
+   "plan_p99_s": 0.0012,
+   "plan_max_s": 0.0012,
    "audit": "ok"
   },
   {
@@ -122,8 +122,8 @@
    "ratio": 0.8413,
    "score": 15.9,
    "plan_p50_s": 0.0002,
-   "plan_p99_s": 0.0022,
-   "plan_max_s": 0.0022,
+   "plan_p99_s": 0.0056,
+   "plan_max_s": 0.0056,
    "audit": "ok"
   },
   {
@@ -134,9 +134,9 @@
    "candidate_loss": 22891338,
    "ratio": 0.4293,
    "score": 57.1,
-   "plan_p50_s": 0.005,
-   "plan_p99_s": 0.0413,
-   "plan_max_s": 0.0413,
+   "plan_p50_s": 0.0041,
+   "plan_p99_s": 0.0083,
+   "plan_max_s": 0.0083,
    "audit": "ok"
   },
   {
@@ -147,9 +147,9 @@
    "candidate_loss": 20063576,
    "ratio": 0.3738,
    "score": 62.6,
-   "plan_p50_s": 0.0047,
-   "plan_p99_s": 0.0137,
-   "plan_max_s": 0.0137,
+   "plan_p50_s": 0.0042,
+   "plan_p99_s": 0.0094,
+   "plan_max_s": 0.0094,
    "audit": "ok"
   },
   {
@@ -160,9 +160,9 @@
    "candidate_loss": 18634859,
    "ratio": 0.3452,
    "score": 65.5,
-   "plan_p50_s": 0.0037,
-   "plan_p99_s": 0.0109,
-   "plan_max_s": 0.0109,
+   "plan_p50_s": 0.0034,
+   "plan_p99_s": 0.0082,
+   "plan_max_s": 0.0082,
    "audit": "ok"
   },
   {
@@ -173,9 +173,9 @@
    "candidate_loss": 18760828,
    "ratio": 0.3718,
    "score": 62.8,
-   "plan_p50_s": 0.0025,
-   "plan_p99_s": 0.0057,
-   "plan_max_s": 0.0057,
+   "plan_p50_s": 0.0024,
+   "plan_p99_s": 0.0048,
+   "plan_max_s": 0.0048,
    "audit": "ok"
   },
   {
@@ -186,9 +186,9 @@
    "candidate_loss": 23409741,
    "ratio": 0.4633,
    "score": 53.7,
-   "plan_p50_s": 0.003,
-   "plan_p99_s": 0.0056,
-   "plan_max_s": 0.0056,
+   "plan_p50_s": 0.0028,
+   "plan_p99_s": 0.006,
+   "plan_max_s": 0.006,
    "audit": "ok"
   },
   {
@@ -199,9 +199,9 @@
    "candidate_loss": 79498675,
    "ratio": 0.3045,
    "score": 69.6,
-   "plan_p50_s": 0.0031,
-   "plan_p99_s": 0.0053,
-   "plan_max_s": 0.0057,
+   "plan_p50_s": 0.0025,
+   "plan_p99_s": 0.0043,
+   "plan_max_s": 0.0044,
    "audit": "ok"
   },
   {
@@ -212,9 +212,9 @@
    "candidate_loss": 67085679,
    "ratio": 0.3075,
    "score": 69.2,
-   "plan_p50_s": 0.0033,
-   "plan_p99_s": 0.0053,
-   "plan_max_s": 0.0056,
+   "plan_p50_s": 0.0027,
+   "plan_p99_s": 0.0044,
+   "plan_max_s": 0.0046,
    "audit": "ok"
   },
   {
@@ -226,8 +226,8 @@
    "ratio": 0.7142,
    "score": 28.6,
    "plan_p50_s": 0.0004,
-   "plan_p99_s": 0.0024,
-   "plan_max_s": 0.0024,
+   "plan_p99_s": 0.0019,
+   "plan_max_s": 0.0019,
    "audit": "ok"
   },
   {
@@ -238,9 +238,9 @@
    "candidate_loss": 1792507,
    "ratio": 0.66,
    "score": 34.0,
-   "plan_p50_s": 0.0005,
-   "plan_p99_s": 0.0037,
-   "plan_max_s": 0.0037,
+   "plan_p50_s": 0.0004,
+   "plan_p99_s": 0.0018,
+   "plan_max_s": 0.0018,
    "audit": "ok"
   }
  ],
@@ -290,5 +290,6 @@
    }
   ]
  },
- "stress": "bench/stress.py: 300 deployments x 30 packages, 11,206 open exposures: plan 0.08 s at slots 18/150/1000"
+ "stress": "bench/stress.py: 300 deployments x 30 packages, 11,206 open exposures: plan 0.08 s at slots 18/150/1000",
+ "rule_check": "bench/check_rules.py: 30000 random worlds, independent rule 3/4 verifier (slot-sharing, yanks, freezes): 0 violations; the pre-fix planner (1ef8c94) fails it at case 428"
 }
