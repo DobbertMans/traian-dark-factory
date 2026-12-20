@@ -1,0 +1,197 @@
+{
+  "stage": "stage-2",
+  "track": "exposure",
+  "author": "reviewer",
+  "base_commit": "1251f64b358fcba4b1e233bc27189c474f14c1df",
+  "requirements": [
+    {
+      "id": "R2-001",
+      "section": "Stage 2 intro",
+      "category": "continuity",
+      "priority": "must",
+      "summary": "Stage 1 continuity, Stage 1 freeze, and Stage 2 deliverable hygiene",
+      "details": "All Stage 1 requirements (§1-§14 of stage-1.md) continue to apply unless amended by stage-2.md. stage-1/ is frozen and must never be modified. Deliverable lives in stage-2/ with Dockerfile and RUN.md, binds 0.0.0.0:$PORT (default 8080), operates completely offline at runtime (zero external hosts, including all dashboard assets), preserves crash-safe disk persistence across abrupt restarts, supports 50 concurrent requests within latency budgets (<= 1s per request, <= 10s reset/import), and contains zero .git dirs, symlinks, submodules, or credentials.",
+      "verification": "Isolated check_stage.py --stage 2 --mode isolated, repo hygiene scan, git diff check confirming stage-1/ untouched, and crash_parallel_probe.py."
+    },
+    {
+      "id": "R2-002",
+      "section": "Ecosystems",
+      "category": "data_model",
+      "priority": "must",
+      "summary": "Four ecosystems and composite (ecosystem, package) identity",
+      "details": "Every package belongs to one of four ecosystems: 'plain', 'wren', 'heron', or 'crane'. A package is identified by (ecosystem, package) together: e.g., ('wren', 'libz') and ('crane', 'libz') are completely distinct packages with independent releases, yanks, advisories, exposures, and plan upgrades. A single deployment may simultaneously run the same package name in multiple ecosystems.",
+      "verification": "Test same package name across two ecosystems on the same deployment: independent releases, advisories, yanks, scans, exposures, and plan upgrades without collision."
+    },
+    {
+      "id": "R2-003",
+      "section": "Ecosystems",
+      "category": "validation",
+      "priority": "must",
+      "summary": "Optional ecosystem field in request bodies defaulting to 'plain'",
+      "details": "POST /releases, POST /advisories, each entry of POST /deployments/{id}/scans packages[], and POST /yanks accept an optional 'ecosystem' field. When omitted, ecosystem defaults to 'plain'. Any value other than the exact strings 'plain', 'wren', 'heron', or 'crane' (including null, non-strings, uppercase, or unknown strings) returns 422 validation_failed. In a scan's packages[], duplicate (ecosystem, package) pairs return 422 validation_failed, whereas identical package names with different ecosystems are valid.",
+      "verification": "Test omitted ecosystem defaults to 'plain'; invalid/null/unknown ecosystem -> 422; scan with same package in two ecosystems -> 200; scan with duplicate (ecosystem, package) -> 422."
+    },
+    {
+      "id": "R2-004",
+      "section": "Ecosystems",
+      "category": "api_schema",
+      "priority": "must",
+      "summary": "Every package-naming response record includes ecosystem beside package",
+      "details": "Every response record that names a package carries its 'ecosystem' field beside 'package': POST /releases -> release.{ecosystem, package, version, day}; POST /advisories and GET /advisories/{id} -> advisory.{advisory_id, ecosystem, package, ...}; GET /deployments/{id} -> deployment.packages[].{ecosystem, package, version}; GET /exposures -> exposures[].{deployment_id, advisory_id, ecosystem, package, ...}; POST /plans -> plan.upgrades[].{deployment_id, ecosystem, package, version}; POST /yanks -> yank.{ecosystem, package, version, day}.",
+      "verification": "Assert exact response schema containing 'ecosystem' on all six endpoints for both explicit and default ('plain') ecosystems."
+    },
+    {
+      "id": "R2-005",
+      "section": "Ecosystems",
+      "category": "ordering",
+      "priority": "must",
+      "summary": "Deployment packages ordered by (ecosystem, package) string order",
+      "details": "In GET /deployments/{id}, deployment.packages is sorted ascending by ecosystem name, then by package name, each compared character-by-character as strings (§3 ASCII/codepoint order: 'crane' < 'heron' < 'plain' < 'wren').",
+      "verification": "Scan a deployment with packages across all four ecosystems in unsorted order and verify GET /deployments/{id} returns exact (ecosystem, package) lexicographical order."
+    },
+    {
+      "id": "R2-006",
+      "section": "Ecosystems",
+      "category": "queries",
+      "priority": "must",
+      "summary": "GET /exposures optional ecosystem query filter",
+      "details": "GET /exposures accepts optional query parameter 'ecosystem'. When provided, only open exposures of packages in that ecosystem are returned, preserving (deployment_id, advisory_id) order, cursor pagination (after/limit/has_more), deployment_id filtering, and team scoping. Any ecosystem query value outside {'plain', 'wren', 'heron', 'crane'} (including empty string) returns 422 validation_failed.",
+      "verification": "Test GET /exposures?ecosystem=heron (and other ecosystems), combined with deployment_id, after, limit, and team token; test invalid ecosystem query param -> 422."
+    },
+    {
+      "id": "R2-007",
+      "section": "Versions",
+      "category": "validation",
+      "priority": "must",
+      "summary": "Version grammar, 64-char max length, number rule, and ecosystem-scoped ranges",
+      "details": "Every version string (in releases, advisory range bounds introduced/fixed, scan packages, and yanks) must conform to the package's ecosystem grammar and have length <= 64 characters; otherwise 422 validation_failed. Advisory range bounds are validated and ordered (introduced < fixed when both non-null, per §3/§6) in the advisory's ecosystem. Throughout all grammars, a 'number' is a non-negative decimal integer of 1 to 9 digits with no leading zero ('0' itself is allowed). Strings compare character by character as in §3.",
+      "verification": "Test 64-char valid vs 65-char version (-> 422), 10-digit number and leading-zero number (-> 422), cross-ecosystem invalid versions (-> 422), and range introduced >= fixed under ecosystem equivalence (-> 422)."
+    },
+    {
+      "id": "R2-008",
+      "section": "Versions",
+      "category": "semantics",
+      "priority": "must",
+      "summary": "Version equivalence and original-text preservation",
+      "details": "Two versions are the same version iff neither is older than the other under their ecosystem's order, even if written differently (e.g., wren '1.0.0+a' == '1.0.0+b', heron '2.0' == '0!2.0.0', crane '1.2' == '0:1.2-0' == '1.02'). Every rule comparing versions or referring to a released version—including duplicate release rejection (409 already_released), advisory range membership, scan exposure matching, yank lookup (409 unknown_release / 409 already_yanked), plan strictly-newer check, and plan slot sharing—uses version equivalence, not raw string equality. Records preserve original text: releases as released; ranges as published; deployment packages and exposure version as written by the latest scan; yank responses and plan upgrades name the release as it was released.",
+      "verification": "Test releasing equivalent version strings -> 409 already_released; yanking via equivalent spelling returns original released spelling; scan using alternate equivalent spelling preserves scan text in GET /deployments and GET /exposures while matching ranges and closing/opening correctly; plan upgrades emit original released spelling."
+    },
+    {
+      "id": "R2-009",
+      "section": "Versions — plain",
+      "category": "versions",
+      "priority": "must",
+      "summary": "plain version grammar and component ordering",
+      "details": "Format MAJOR.MINOR.PATCH: three numbers (1-9 digits, no leading zeros except '0') separated by dots, compared numerically component by component (identical to Stage 1 §3).",
+      "verification": "Unit and black-box boundary tests for plain parsing, rejections (pre-release, 2-part, leading zeros, >9 digits), and numeric comparison."
+    },
+    {
+      "id": "R2-010",
+      "section": "Versions — wren",
+      "category": "versions",
+      "priority": "must",
+      "summary": "wren version grammar and SemVer-like ordering with numeric > alphanumeric pre-release",
+      "details": "Format MAJOR.MINOR.PATCH[-<pre-release>][+<build-metadata>]. MAJOR, MINOR, PATCH are numbers. Pre-release and build metadata each consist of one or more dot-separated non-empty identifiers of [0-9A-Za-z-]. A pre-release identifier containing only digits is numeric and must satisfy the number rule (1-9 digits, no leading zero except '0'); any other pre-release identifier is alphanumeric. Build metadata identifiers have no numeric leading-zero/digit-length restriction beyond [0-9A-Za-z-]+ and total version length <= 64. Ordering: (1) MAJOR.MINOR.PATCH numerically; (2) no pre-release > any pre-release; (3) pre-releases compared identifier-by-identifier left-to-right: numeric vs numeric as numbers, alphanumeric vs alphanumeric as strings (§3), and NOTE: a numeric identifier is NEWER than an alphanumeric identifier; shorter matching prefix is older than longer; (4) build metadata is ignored for ordering and equivalence.",
+      "verification": "Exhaustive unit and API tests verifying numeric > alphanumeric pre-release order (e.g., 1.0.0-1 > 1.0.0-alpha), prefix length order, build metadata equivalence (1.0.0+001 == 1.0.0+abc == 1.0.0), and rejection of empty identifiers or leading-zero numeric pre-release ids."
+    },
+    {
+      "id": "R2-011",
+      "section": "Versions — heron",
+      "category": "versions",
+      "priority": "must",
+      "summary": "heron version grammar and epoch/release/suffix ordering",
+      "details": "Format [<epoch>!]<release>[<suffix>]. Optional epoch is a number (defaults to 0). Release is 1 to 5 numbers separated by dots. Optional suffix (at most one, nothing else may follow) is one of 'a<number>', 'b<number>', 'rc<number>', '.post<number>', or '.dev<number>'. Ordering: (1) epoch as number; (2) release component-by-component as numbers with shorter release right-padded with zeros (e.g., 2.0 == 0!2.0.0.0.0); (3) suffix order: .dev < a < b < rc < no suffix < .post; (4) two suffixes of the same kind by their number.",
+      "verification": "Test 1..5 release components (reject 6), epoch equivalence (0!1.0 == 1.0), trailing-zero equivalence (2 == 2.0.0), full suffix ordering (.dev < a < b < rc < none < .post), and rejection of combined suffixes (e.g., 1.0a1.dev0 or 1.0.post1.dev0)."
+    },
+    {
+      "id": "R2-012",
+      "section": "Versions — crane",
+      "category": "versions",
+      "priority": "must",
+      "summary": "crane version grammar and Debian-style alternating-run ordering",
+      "details": "Format [<epoch>:]<upstream>[-<revision>]. Optional epoch is a number (defaults to 0). Upstream starts with a digit; upstream and revision each consist of 1+ characters from [0-9A-Za-z.+~]. Each run of digits in upstream or revision is at most 9 digits long and MAY have leading zeros. Omitted revision defaults to '0'. Ordering: epoch as number, then upstream, then revision. Two parts compare by splitting from left into alternating (non-digit run, digit run) pairs (either may be empty): digit runs compare as integers (empty = 0; leading zeros ignored numerically); non-digit runs compare character-by-character with '~' < end-of-run < letters ('A'..'Z' < 'a'..'z' as strings) < '.' < '+'.",
+      "verification": "Test epoch default 0, revision default '0' (1.2 == 0:1.2-0), leading-zero digit runs (1.02 == 1.2), 10-digit run rejection (-> 422), non-digit upstream start rejection (-> 422), tilde sorting before end-of-run (1.0~rc1 < 1.0~ < 1.0, 1.0~~ < 1.0~), and letter < '.' < '+' ordering."
+    },
+    {
+      "id": "R2-013",
+      "section": "Plans",
+      "category": "invariant",
+      "priority": "must",
+      "summary": "Slot sharing across deployments for wren/heron/crane vs per-upgrade slots for plain",
+      "details": "In a plan, all upgrades of a single (ecosystem, package) in wren, heron, or crane to the SAME version (by ecosystem equivalence) across any number of deployments consume 1 slot total. Each upgrade of a plain package consumes 1 slot of its own. Different target versions of the same non-plain package take separate slots; the same package name in different ecosystems takes separate slots. Updated §1 Rule 3: a plan's upgrades consume at most 'slots' slots, with at most one upgrade per (deployment_id, ecosystem, package), only on deployments whose window includes day AND that are NOT frozen on day, only for packages currently run, and only to released non-yanked versions strictly newer than currently run. Updated §1 Rule 4: a plan's upgrades take fewer than 'slots' slots ONLY when no further upgrade allowed by Rule 3 would close an open exposure.",
+      "verification": "Verify slot-counting invariant across multi-deployment wren/heron/crane upgrades vs plain upgrades, Rule 3 checks (windows, freezes, yanks, strictly-newer, slot cap, uniqueness), and exhaustive Rule 4 maximality check whenever used_slots < slots."
+    },
+    {
+      "id": "R2-014",
+      "section": "Yanked releases",
+      "category": "endpoint",
+      "priority": "must",
+      "summary": "POST /yanks contract, error codes, idempotency, and planner/scan behavior",
+      "details": "POST /yanks (feed role only; requires Idempotency-Key per §12; monotonic day -> 409 stale_time): body {ecosystem? (default 'plain'), package, version, day}, no extra fields. Validates ecosystem/package/version/day (422 validation_failed). Matches 'version' against released versions of (ecosystem, package) by ecosystem equivalence: if no equivalent release exists -> 409 unknown_release; if already yanked -> 409 already_yanked. On success returns HTTP 200 with {\"yank\": {\"ecosystem\": ..., \"package\": ..., \"version\": <as originally released>, \"day\": day}} and advances highest_accepted_day. From the yank onward, no plan may upgrade to the yanked release (Rule 3). Scans may still report a yanked release without error, and already-running deployments are unaffected by a yank.",
+      "verification": "Test feed-only auth (401/403), validation (422), unknown_release (409), already_yanked (409), equivalent version spelling returning original released spelling with HTTP 200, idempotent replay, stale_time, planner exclusion of yanked version, scan accepting yanked version, and persistence across restart/export-import."
+    },
+    {
+      "id": "R2-015",
+      "section": "Freezes",
+      "category": "endpoint",
+      "priority": "must",
+      "summary": "POST /freezes contract, team scoping, bounds validation, and planner exclusion",
+      "details": "POST /freezes (team for own deployments, or ops; 403 for feed/auditor; requires Idempotency-Key per §12; monotonic day -> 409 stale_time): body {deployment_id, from, until, day}, no extra fields. Validation (422 validation_failed): valid deployment_id, day >= 0, from is a day >= day, until is a day >= from. Unknown deployment_id, or another team's deployment when called by team, returns 404 not_found (after validation, idempotency, and stale_time checks per 7-step order, since deployment_id is in the body). On success returns HTTP 201 with {\"freeze\": {\"deployment_id\", \"from\", \"until\", \"day\"}} and advances highest_accepted_day. A deployment is frozen on every day d with from <= d <= until across all its freezes (multiple/overlapping freezes allowed). On any frozen day, a plan must contain NO upgrade for that deployment regardless of its maintenance windows.",
+      "verification": "Test ops and own-team creation (201), other-team/unknown deployment (404), feed/auditor (403), from < day and until < from (422), inclusive boundary days (from, between, until frozen; from-1 and until+1 not frozen), overlapping freezes, idempotency, and persistence."
+    },
+    {
+      "id": "R2-016",
+      "section": "Upgrades",
+      "category": "persistence",
+      "priority": "must",
+      "summary": "POST /_test/import accepts Stage 1 exports and preserves pre-export idempotent responses verbatim",
+      "details": "POST /_test/import accepts documents exported by the Stage 1 service in addition to Stage 2 exports. Every package/release/advisory/scan/exposure/plan from a Stage 1 export is imported into ecosystem 'plain', preserving highest_accepted_day, tokens and token history, deployments, releases, advisories, exposures (including opened_day and immutable fix_by), plans, and idempotency history so the quarter continues seamlessly. Any idempotent response completed before the Stage 1 export MUST be replayed verbatim (exact HTTP status and exact pre-upgrade response body, without mutating/rewriting stored Stage 1 responses). Corrupted/foreign documents still return 422 validation_failed without altering live state.",
+      "verification": "Export live state from the Stage 1 service after releases, advisories, scans, plans, token rotations, and idempotent calls; import into Stage 2; verify GET endpoints show ecosystem='plain', new Stage 2 mutations continue from highest_accepted_day, and replaying pre-export Idempotency-Keys returns the exact Stage 1 response bodies."
+    },
+    {
+      "id": "R2-017",
+      "section": "Dashboard",
+      "category": "ui_security",
+      "priority": "must",
+      "summary": "GET /dashboard unauthenticated offline serving, zero external hosts, and ops-only token gating",
+      "details": "GET /dashboard serves an HTML page for ops with HTTP 200 and requires NO Authorization header. All HTML, CSS, JS, fonts, and assets are served directly by the service itself; zero requests may be made to any external host. Before dashboard-open succeeds, NO summary-* or exposure-* element may be visible, and dashboard-error must be absent or hidden. Submitting an empty, invalid, or non-ops token (team, feed, auditor) via dashboard-open must display dashboard-error with a non-empty message AND hide/remove all summary-* and exposure-* elements (including clearing any previously loaded ops view). When a valid ops token succeeds, dashboard-error must be absent or hidden.",
+      "verification": "Playwright check verifying GET /dashboard returns 200 without auth, zero external network requests, zero console/page/network errors, pre-login visibility assertions, and invalid/non-ops token gating assertions (including transitioning from valid ops session to invalid token)."
+    },
+    {
+      "id": "R2-018",
+      "section": "Dashboard",
+      "category": "ui_contract",
+      "priority": "must",
+      "summary": "Dashboard required data-testid elements, exact formatting, ecosystem filter, and refresh behavior",
+      "details": "The dashboard must expose all required data-testid attributes with exact semantics: dashboard-token (text input), dashboard-open (button reading fleet with dashboard-token), dashboard-refresh (button re-reading fleet while keeping token and current ecosystem filter), dashboard-error (error element), summary-day, summary-open-exposures, summary-overdue, summary-exploited-open, summary-risk (five GET /summary fields each rendered as a plain decimal integer with no commas/units/prefixes inside the testid element), exposures-ecosystem (<select> with exactly five options whose values are '', 'plain', 'wren', 'heron', 'crane'), exposures (container whose children are the first 50 exposures of GET /exposures in the chosen ecosystem, in exact API order), and per-row elements: exposure-{deployment_id}/{advisory_id}, exposure-{deployment_id}/{advisory_id}-package ('{ecosystem} {package}'), exposure-{deployment_id}/{advisory_id}-version (exposure's version string), exposure-{deployment_id}/{advisory_id}-due (fix_by as plain decimal integer), and exposure-{deployment_id}/{advisory_id}-state ('exploited' if exploited, else 'overdue' if overdue, else 'open').",
+      "verification": "Playwright end-to-end tests verifying all 13 testid groups across >50 exposures, all 5 ecosystem filter options, state precedence (exploited+overdue -> 'exploited'; overdue only -> 'overdue'; neither -> 'open'), plain integer formatting, and dashboard-refresh preserving filter while reflecting new backend mutations."
+    },
+    {
+      "id": "R2-019",
+      "section": "Dashboard",
+      "category": "ui_quality",
+      "priority": "should",
+      "summary": "Dashboard responsive layout, visual quality, and accessibility",
+      "details": "The dashboard should render cleanly and legibly at both mobile (375x812) and desktop (1440x900) viewports without horizontal overflow, clipped text, overlapping controls, or broken tables/cards, with clear semantic labels and accessible keyboard/form controls.",
+      "verification": "Playwright visual inspection of screenshots at 375x812 and 1440x900 across unauthenticated, error, and populated ops states."
+    },
+    {
+      "id": "R2-020",
+      "section": "A starting policy",
+      "category": "optimization",
+      "priority": "must",
+      "summary": "Stage 2 planner compliance and optimization over Stage 2 starting policy",
+      "details": "The planner must satisfy Stage 2 §1 Rules 3 & 4 (ecosystem ordering, slot sharing for wren/heron/crane, per-upgrade slots for plain, avoiding yanked releases and frozen deployments, emitting original released version text, non-mutation of state, exact integer arithmetic) and achieve lower quarter loss than the Stage 2 starting policy on world_2.py across tuning and held-out seeds with clean world_2.audit and POST /plans p99 latency well under 1s.",
+      "verification": "Run world_2.py benchmark & audit across tuning and held-out seeds, max-scale Rule 3/4 stress tests, and real-HTTP latency verification."
+    },
+    {
+      "id": "R2-021",
+      "section": "Cross-cutting",
+      "category": "protocol",
+      "priority": "must",
+      "summary": "Strict 7-step precedence and persistence for all Stage 2 endpoints",
+      "details": "Stage 2 endpoints (POST /yanks, POST /freezes, and updated Stage 1 endpoints) must follow the strict 7-step precedence order: (1) 401 unauthenticated, (2) 403 forbidden, (3) 404 path-ID existence/visibility, (4) 422 body/query/Idempotency-Key validation, (5) idempotency replay or 409 idempotency_key_reuse, (6) 409 stale_time, (7) domain/state preconditions (404 not_found for body deployment_id in POST /freezes; 409 already_released / unknown_release / already_yanked). Refusals at steps 6-7 are recorded for idempotency replay; refusals at steps 1-4 are not. All Stage 2 state (ecosystems, yanks, freezes) persists durably across abrupt SIGKILL restarts and Stage 2 export/import.",
+      "verification": "Test multi-fault precedence pairs on POST /yanks, POST /freezes, POST /releases, and GET /exposures; verify abrupt restart and export/import preserve yanks, freezes, ecosystem packages, and idempotency records."
+    }
+  ]
+}
