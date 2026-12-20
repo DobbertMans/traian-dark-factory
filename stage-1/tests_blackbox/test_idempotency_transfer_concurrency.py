@@ -370,6 +370,11 @@ def test_scale_and_latency_budget(client: ExposureClient) -> None:
     assert len(r_exp.json()["exposures"]) == 500 and r_exp.json()["has_more"] is True
     assert (time.monotonic() - t2) <= 1.0
 
+    # Default limit=100 when limit query param is omitted
+    r_exp_def = client.request("GET", "/exposures", token="tok-ops-scale", timeout=5.0)
+    assert r_exp_def.status == 200
+    assert len(r_exp_def.json()["exposures"]) == 100 and r_exp_def.json()["has_more"] is True
+
     t3 = time.monotonic()
     r_plan = client.request("POST", "/plans", token="tok-ops-scale", json_body={"day": 7, "slots": 50}, timeout=5.0)
     assert r_plan.status == 201

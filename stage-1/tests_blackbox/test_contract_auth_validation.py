@@ -315,6 +315,16 @@ def test_request_check_precedence_order(client: ExposureClient, reset_state: dic
     )
 
     # 4. Body validation (422) beats repeated key (409 idempotency_key_reuse)
+    # Also a failure at step 3/4 must NOT record the key in idempotency store.
+    assert_error(
+        client.request("POST", "/releases", token="tok-feed", idempotency_key="k-step4-unused", json_body={"package": "BAD", "version": "1.0.0", "day": 10}),
+        422, "validation_failed",
+    )
+    assert client.request(
+        "POST", "/releases", token="tok-feed", idempotency_key="k-step4-unused",
+        json_body={"package": "libz", "version": "1.1.5", "day": 10},
+    ).status == 201
+
     assert_error(
         client.request("POST", "/releases", token="tok-feed", idempotency_key="k-valid", json_body={"package": "BAD", "version": "1.0.0", "day": 10}),
         422, "validation_failed",
@@ -327,7 +337,7 @@ def test_request_check_precedence_order(client: ExposureClient, reset_state: dic
     assert r_replay.status == 201
     assert r_replay.json() == r_prev.json()
 
-    # 5. Repeated key beats stale_time (409): advance day to 20, then replay day=10 key
+    # 5. Repeated key (replay or 409 idempotency_key_reuse) beats stale_time (409): advance day to 20, then replay/reuse day=10 key
     assert client.request(
         "POST", "/releases", token="tok-feed",
         json_body={"package": "libz", "version": "1.2.0", "day": 20},
@@ -338,12 +348,15 @@ def test_request_check_precedence_order(client: ExposureClient, reset_state: dic
     )
     assert r_replay_stale.status == 201
     assert r_replay_stale.json() == r_prev.json()
-
-    # 6. stale_time (409) beats state checks (already_released / body team_id not_found)
     assert_error(
-        client.request("POST", "/releases", token="tok-feed", json_body={"package": "libz", "version": "1.0.0", "day": 5}),
-        409, "stale_time",
+        client.request("POST", "/releases", token="tok-feed", idempotency_key="k-valid", json_body={"package": "libz", "version": "1.9.0", "day": 10}),
+        409, "idempotency_key_reuse",
     )
+
+    # 6. stale_time (409) beats state checks (already_released / body team_id not_found), and step-6 409 is recorded for replay
+    r_stale = client.request("POST", "/releases", token="tok-feed", idempotency_key="k-stale-ref", json_body={"package": "libz", "version": "1.0.0", "day": 5})
+    assert_error(r_stale, 409, "stale_time")
+    assert client.request("POST", "/releases", token="tok-feed", idempotency_key="k-stale-ref", json_body={"package": "libz", "version": "1.0.0", "day": 5}).status == 409
     assert_error(
         client.request("POST", "/tokens", token="tok-ops", json_body={"team_id": "missing-team", "token": "tok-new", "day": 5}),
         409, "stale_time",

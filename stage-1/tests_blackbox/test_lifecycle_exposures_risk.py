@@ -67,9 +67,13 @@ def test_token_rotation_and_history(client: ExposureClient, reset_state: dict) -
         404, "not_found",
     )
 
-    # Taken by currently active caller -> 409 token_taken
+    # Taken by currently active caller (including ops) -> 409 token_taken
     assert_error(
         client.request("POST", "/tokens", token="tok-ops", json_body={"day": 1, "token": "tok-scanner", "team_id": "t1"}),
+        409, "token_taken",
+    )
+    assert_error(
+        client.request("POST", "/tokens", token="tok-ops", json_body={"day": 1, "token": "tok-ops", "team_id": "t1"}),
         409, "token_taken",
     )
     assert_error(
@@ -156,11 +160,12 @@ def test_releases_advisories_scans_and_changes(client: ExposureClient, reset_sta
         409, "already_exists",
     )
 
-    # Releases
+    # Releases (including releasing an older backport version on a later day)
     for pkg, ver in [("pkg-a", "1.0.0"), ("pkg-b", "1.9.0"), ("pkg-b", "1.10.0")]:
         r = client.request("POST", "/releases", token="tok-feed", json_body={"package": pkg, "version": ver, "day": 2})
         assert r.status == 201
         assert r.json() == {"release": {"package": pkg, "version": ver, "day": 2}}
+    assert client.request("POST", "/releases", token="tok-feed", json_body={"package": "pkg-a", "version": "0.9.0", "day": 2}).status == 201
 
     # Duplicate release -> 409 already_released
     assert_error(
@@ -199,11 +204,12 @@ def test_releases_advisories_scans_and_changes(client: ExposureClient, reset_sta
     ]
     assert sc.json()["deployment"]["last_scan_day"] == 4
 
-    # Deployment change validation & partial updates
-    assert_error(
-        client.request("POST", "/deployments/d1/changes", token="tok-ops", json_body={"day": 5}),
-        422, "validation_failed",
-    )
+    # Deployment change validation (neither or null fields) & partial updates
+    for bad_chg in [{"day": 5}, {"day": 5, "criticality": None}, {"day": 5, "windows": None}]:
+        assert_error(
+            client.request("POST", "/deployments/d1/changes", token="tok-ops", json_body=bad_chg),
+            422, "validation_failed",
+        )
     ch1 = client.request("POST", "/deployments/d1/changes", token="tok-ops", json_body={"day": 5, "criticality": 5})
     assert ch1.status == 200
     assert ch1.json()["deployment"]["criticality"] == 5

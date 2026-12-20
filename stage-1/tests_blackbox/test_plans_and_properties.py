@@ -53,13 +53,13 @@ def test_plan_validation_duplicates_and_non_mutation(client: ExposureClient, res
         409, "already_planned",
     )
 
-    # Plan on day=3 (3 mod 7 == 3, in d1 windows [0, 3]) selects d1 libz -> 1.2.0
-    p3 = client.request("POST", "/plans", token="tok-ops", json_body={"day": 3, "slots": 5})
+    # Plan on day=3 (3 mod 7 == 3, in d1 windows [0, 3]) with max boundary slots=1000 selects d1 libz -> 1.2.0
+    p3 = client.request("POST", "/plans", token="tok-ops", json_body={"day": 3, "slots": 1000})
     assert p3.status == 201
     plan3 = p3.json()["plan"]
     assert plan3 == {
         "day": 3,
-        "slots": 5,
+        "slots": 1000,
         "upgrades": [{"deployment_id": "d1", "package": "libz", "version": "1.2.0"}],
     }
 
