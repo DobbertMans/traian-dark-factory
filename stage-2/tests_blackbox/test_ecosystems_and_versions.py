@@ -195,9 +195,9 @@ def test_ecosystem_defaulting_validation_isolation_and_package_ordering(
             "crane",
             [
                 "0~a",
-                "1.0~rc1",
                 "1.0~~",
                 "1.0~",
+                "1.0~rc1",
                 "1.0",
                 "1.0-1",
                 "1.0-2",
