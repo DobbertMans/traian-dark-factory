@@ -147,6 +147,7 @@ def test_releases_advisories_scans_and_changes(client: ExposureClient, reset_sta
         "severity": 75, "likelihood": 120, "day": 1,
     })
     assert a1.status == 201
+    assert a1.json()["advisory"]["ecosystem"] == "plain"
     assert a1.json()["advisory"]["published_day"] == 1
     assert a1.json()["advisory"]["exploited_day"] is None
 
@@ -164,7 +165,7 @@ def test_releases_advisories_scans_and_changes(client: ExposureClient, reset_sta
     for pkg, ver in [("pkg-a", "1.0.0"), ("pkg-b", "1.9.0"), ("pkg-b", "1.10.0")]:
         r = client.request("POST", "/releases", token="tok-feed", json_body={"package": pkg, "version": ver, "day": 2})
         assert r.status == 201
-        assert r.json() == {"release": {"package": pkg, "version": ver, "day": 2}}
+        assert r.json() == {"release": {"ecosystem": "plain", "package": pkg, "version": ver, "day": 2}}
     assert client.request("POST", "/releases", token="tok-feed", json_body={"package": "pkg-a", "version": "0.9.0", "day": 2}).status == 201
 
     # Duplicate release -> 409 already_released
@@ -199,8 +200,8 @@ def test_releases_advisories_scans_and_changes(client: ExposureClient, reset_sta
     })
     assert sc.status == 200
     assert sc.json()["deployment"]["packages"] == [
-        {"package": "pkg-a", "version": "1.0.0"},
-        {"package": "pkg-b", "version": "1.9.0"},
+        {"ecosystem": "plain", "package": "pkg-a", "version": "1.0.0"},
+        {"ecosystem": "plain", "package": "pkg-b", "version": "1.9.0"},
     ]
     assert sc.json()["deployment"]["last_scan_day"] == 4
 
@@ -218,6 +219,7 @@ def test_releases_advisories_scans_and_changes(client: ExposureClient, reset_sta
     assert ch1.json()["deployment"]["last_scan_day"] == 4
     exp = client.request("GET", "/exposures", token="tok-ops", query={"deployment_id": "d1"}).json()["exposures"]
     assert len(exp) == 1
+    assert exp[0]["ecosystem"] == "plain"
     assert exp[0]["opened_day"] == 4
     assert exp[0]["fix_by"] == 34
 
