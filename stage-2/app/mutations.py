@@ -183,8 +183,7 @@ def apply_yanks(s: State, a: dict):
 def validate_freezes(body: Any, path: dict) -> dict:
     req_obj(body, {"deployment_id", "from", "until", "day"})
     day = _day(body)
-    if not isinstance(body["deployment_id"], str):
-        raise bad("deployment_id must be a string")
+    req_id(body["deployment_id"], "deployment_id")
     frm = req_int(body, "from", day)
     until = req_int(body, "until", frm)
     return {"deployment_id": body["deployment_id"], "from": frm, "until": until, "day": day}
