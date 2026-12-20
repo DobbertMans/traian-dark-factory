@@ -1,4 +1,4 @@
-"""Shared fixtures and black-box HTTP client for Stage 1 exposure tests."""
+"""Shared fixtures and black-box HTTP client for Stage 2 exposure tests."""
 from __future__ import annotations
 
 import json
@@ -30,6 +30,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="store",
         default=os.environ.get("RESTART_CMD") or os.environ.get("EXPOSURE_RESTART_CMD") or "",
         help="Shell command to abruptly restart the service for crash-persistence tests.",
+    )
+    parser.addoption(
+        "--stage1-url",
+        action="store",
+        default=os.environ.get("STAGE1_BASE_URL") or "",
+        help="Optional base URL of a running Stage 1 service for Stage 1->2 upgrade tests.",
     )
 
 
@@ -150,6 +156,11 @@ def base_url(request: pytest.FixtureRequest) -> str:
 @pytest.fixture(scope="session")
 def restart_cmd(request: pytest.FixtureRequest) -> str:
     return str(request.config.getoption("--restart-cmd")).strip()
+
+
+@pytest.fixture(scope="session")
+def stage1_url(request: pytest.FixtureRequest) -> str:
+    return str(request.config.getoption("--stage1-url")).strip().rstrip("/")
 
 
 @pytest.fixture(scope="session")
