@@ -1,19 +1,55 @@
-"""Read-only queries (owned by builder-ui after bootstrap). Bootstrap implementation."""
+"""Read-only queries: deployments, advisories, exposures, summary (§8, §9, §11).
+
+Every function is called by ``main.py`` under the global store lock and only reads
+``state``; nothing here mutates it. Errors are raised as ``models.ApiError``.
+"""
 from __future__ import annotations
+
+import heapq
+import re
 
 from .models import ApiError, ID_RE
 
+DEFAULT_LIMIT = 100
+MAX_LIMIT = 500
+_LIMIT_RE = re.compile(r"[0-9]{1,9}")  # ASCII digits only (str.isdigit accepts e.g. "²")
 
-def _dep(state, caller, did):
-    dep = state.deployments.get(did)
+
+def _invalid(message: str) -> ApiError:
+    return ApiError(422, "validation_failed", message)
+
+
+def _visible_deployment(state, caller, deployment_id) -> dict:
+    """The deployment, or 404 if unknown or (for a team) owned by another team."""
+    dep = state.deployments.get(deployment_id)
     if dep is None or (caller.role == "team" and dep["team_id"] != caller.team_id):
         raise ApiError(404, "not_found", "unknown deployment")
     return dep
 
 
+def _parse_limit(raw) -> int:
+    if raw is None:
+        return DEFAULT_LIMIT
+    if not _LIMIT_RE.fullmatch(raw):
+        raise _invalid("limit must be an integer from 1 to 500")
+    limit = int(raw)
+    if not 1 <= limit <= MAX_LIMIT:
+        raise _invalid("limit must be an integer from 1 to 500")
+    return limit
+
+
+def _parse_after(raw):
+    if raw is None:
+        return None
+    parts = raw.split("/")
+    if len(parts) != 2 or not all(ID_RE.fullmatch(p) for p in parts):
+        raise _invalid("after must be <deployment_id>/<advisory_id>")
+    return (parts[0], parts[1])
+
+
 def get_deployment(state, caller, deployment_id) -> dict:
     from .mutations import deployment_view
-    return {"deployment": deployment_view(_dep(state, caller, deployment_id))}
+    return {"deployment": deployment_view(_visible_deployment(state, caller, deployment_id))}
 
 
 def get_advisory(state, caller, advisory_id) -> dict:
@@ -25,37 +61,40 @@ def get_advisory(state, caller, advisory_id) -> dict:
 
 
 def list_exposures(state, caller, deployment_id, limit, after) -> dict:
-    if limit is None:
-        limit = 100
-    else:
-        try:
-            if not limit.isdigit():
-                raise ValueError
-            limit = int(limit)
-        except ValueError:
-            raise ApiError(422, "validation_failed", "bad limit")
-        if not 1 <= limit <= 500:
-            raise ApiError(422, "validation_failed", "bad limit")
-    akey = None
-    if after is not None:
-        parts = after.split("/")
-        if len(parts) != 2 or not all(ID_RE.fullmatch(p) for p in parts):
-            raise ApiError(422, "validation_failed", "bad after")
-        akey = tuple(parts)
+    # Ids first (§4), then the values of the remaining query parameters.
     if deployment_id is not None:
-        _dep(state, caller, deployment_id)
-    keys = sorted(k for k in state.exposures
-                  if (deployment_id is None or k[0] == deployment_id)
-                  and (caller.role != "team" or state.deployments[k[0]]["team_id"] == caller.team_id)
-                  and (akey is None or k > akey))
-    page = keys[:limit]
-    return {"exposures": [state.exposure_view(state.exposures[k]) for k in page], "has_more": len(keys) > limit}
+        _visible_deployment(state, caller, deployment_id)
+    page_size = _parse_limit(limit)
+    cursor = _parse_after(after)
+
+    team_only = caller.role == "team"
+    deployments = state.deployments
+
+    def wanted(key) -> bool:
+        if deployment_id is not None and key[0] != deployment_id:
+            return False
+        if team_only and deployments[key[0]]["team_id"] != caller.team_id:
+            return False
+        return cursor is None or key > cursor
+
+    # Keys are (deployment_id, advisory_id) tuples: tuple order is the required
+    # order (string comparison, character by character). Take one extra to learn has_more.
+    keys = heapq.nsmallest(page_size + 1, (k for k in state.exposures if wanted(k)))
+    return {
+        "exposures": [state.exposure_view(state.exposures[k]) for k in keys[:page_size]],
+        "has_more": len(keys) > page_size,
+    }
 
 
 def get_summary(state, caller) -> dict:
-    d = state.max_day
-    exps = list(state.exposures.values())
-    return {"day": d, "open_exposures": len(exps),
-            "overdue": sum(1 for e in exps if d > e["fix_by"]),
-            "exploited_open": sum(1 for e in exps if state.advisories[e["advisory_id"]]["exploited_day"] is not None),
-            "risk": sum(state.weight(e, d) for e in exps)}
+    day = state.max_day
+    open_exposures = overdue = exploited_open = risk = 0
+    for exp in state.exposures.values():
+        open_exposures += 1
+        if day > exp["fix_by"]:
+            overdue += 1
+        if state.advisories[exp["advisory_id"]]["exploited_day"] is not None:
+            exploited_open += 1
+        risk += state.weight(exp, day)
+    return {"day": day, "open_exposures": open_exposures, "overdue": overdue,
+            "exploited_open": exploited_open, "risk": risk}
