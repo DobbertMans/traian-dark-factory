@@ -6,7 +6,10 @@ import json
 from typing import Any, Optional
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+import os
+
+from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import mutations, queries
@@ -15,8 +18,10 @@ from .storage import Store
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 store: Optional[Store] = None
-EXPORT_FORMAT = "exposure-export-v1"
-_SALT = "exposure-stage1-export"
+EXPORT_FORMAT = "exposure-export-v2"
+_SALT = "exposure-stage2-export"
+# Documents exported by the stage-1 service (accepted by import, §Upgrades).
+V1_FORMAT, V1_SALT = "exposure-export-v1", "exposure-stage1-export"
 
 
 def get_store() -> Store:
@@ -85,6 +90,7 @@ async def health():
 
 # ---------------- mutations ----------------
 ROLES = {"tokens": ("ops",), "releases": ("feed",), "advisories": ("feed",), "exploited": ("feed",),
+         "yanks": ("feed",), "freezes": ("team", "ops"),
          "scans": ("scanner",), "changes": ("ops",), "plans": ("ops",)}
 
 
@@ -117,7 +123,10 @@ async def mutate(request: Request, op: str, path: dict) -> Response:
         try:
             if args["day"] < s.max_day:
                 raise ApiError(409, "stale_time", "day is before the highest accepted day")
-            check(s, args)
+            if op == "freezes":
+                check(s, args, caller)
+            else:
+                check(s, args)
             if op == "plans":
                 mutations.prepare_plans(s, args)
         except ApiError as e:
@@ -170,6 +179,16 @@ async def post_changes(request: Request, deployment_id: str):
     return await mutate(request, "changes", {"deployment_id": deployment_id})
 
 
+@app.post("/yanks")
+async def post_yanks(request: Request):
+    return await mutate(request, "yanks", {})
+
+
+@app.post("/freezes")
+async def post_freezes(request: Request):
+    return await mutate(request, "freezes", {})
+
+
 @app.post("/plans")
 async def post_plans(request: Request):
     return await mutate(request, "plans", {})
@@ -198,7 +217,8 @@ async def get_exposures(request: Request):
     q = request.query_params
     with st.lock:
         c = authenticate(st, request, ("team", "ops"))
-        return queries.list_exposures(st.state, c, q.get("deployment_id"), q.get("limit"), q.get("after"))
+        return queries.list_exposures(st.state, c, q.get("deployment_id"), q.get("limit"), q.get("after"),
+                                      q.get("ecosystem"))
 
 
 @app.get("/summary")
@@ -207,6 +227,18 @@ async def get_summary(request: Request):
     with st.lock:
         c = authenticate(st, request, ("ops",))
         return queries.get_summary(st.state, c)
+
+
+# ---------------- dashboard ----------------
+@app.get("/dashboard")
+async def dashboard():
+    from . import dashboard as dash
+    return HTMLResponse(dash.render())
+
+
+_STATIC = os.path.join(os.path.dirname(__file__), "static")
+if os.path.isdir(_STATIC):
+    app.mount("/static", StaticFiles(directory=_STATIC), name="static")
 
 
 # ---------------- test endpoints ----------------
@@ -223,8 +255,8 @@ async def reset(request: Request):
     return Response(status_code=204)
 
 
-def _sig(log: list, idem: list) -> str:
-    return hashlib.sha256((_SALT + _canon(log) + _canon(idem)).encode()).hexdigest()
+def _sig(log: list, idem: list, salt: str = _SALT) -> str:
+    return hashlib.sha256((salt + _canon(log) + _canon(idem)).encode()).hexdigest()
 
 
 @app.get("/_test/export")
@@ -240,10 +272,11 @@ async def export():
 async def import_(request: Request):
     doc = await read_json(request)
     bad = ApiError(422, "validation_failed", "not an export of this service")
-    if not isinstance(doc, dict) or set(doc) != {"format", "log", "idem", "sig"} or doc["format"] != EXPORT_FORMAT:
+    salts = {EXPORT_FORMAT: _SALT, V1_FORMAT: V1_SALT}
+    if not isinstance(doc, dict) or set(doc) != {"format", "log", "idem", "sig"} or doc.get("format") not in salts:
         raise bad
     log, idem = doc["log"], doc["idem"]
-    if not isinstance(log, list) or not isinstance(idem, list) or doc["sig"] != _sig(log, idem):
+    if not isinstance(log, list) or not isinstance(idem, list) or doc["sig"] != _sig(log, idem, salts[doc["format"]]):
         raise bad
     try:
         state = mutations.replay(log)
