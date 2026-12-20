@@ -1,0 +1,295 @@
+{
+ "params": {
+  "H": 7,
+  "gap_mult": 1.0,
+  "use_likelihood": true,
+  "new_penalty": 1.0,
+  "prefer_newest": true,
+  "gap_power": 0.0
+ },
+ "summary": {
+  "tune": {
+   "n": 8,
+   "mean_ratio": 0.5136,
+   "worst_ratio": 0.7123,
+   "mean_score": 48.6,
+   "plan_max_s": 0.1009
+  },
+  "held": {
+   "n": 9,
+   "mean_ratio": 0.5523,
+   "worst_ratio": 0.8616,
+   "mean_score": 44.8,
+   "plan_max_s": 0.0336
+  }
+ },
+ "quarters": [
+  {
+   "split": "tune",
+   "profile": "default",
+   "seed": 1,
+   "baseline_loss": 71929400,
+   "candidate_loss": 37248591,
+   "ratio": 0.5178,
+   "score": 48.2,
+   "plan_p50_s": 0.0115,
+   "plan_p99_s": 0.0243,
+   "plan_max_s": 0.0243,
+   "audit": "ok"
+  },
+  {
+   "split": "tune",
+   "profile": "default",
+   "seed": 2,
+   "baseline_loss": 71666129,
+   "candidate_loss": 33022607,
+   "ratio": 0.4608,
+   "score": 53.9,
+   "plan_p50_s": 0.0121,
+   "plan_p99_s": 0.0221,
+   "plan_max_s": 0.0221,
+   "audit": "ok"
+  },
+  {
+   "split": "tune",
+   "profile": "default",
+   "seed": 3,
+   "baseline_loss": 79355806,
+   "candidate_loss": 33556624,
+   "ratio": 0.4229,
+   "score": 57.7,
+   "plan_p50_s": 0.0105,
+   "plan_p99_s": 0.0285,
+   "plan_max_s": 0.0285,
+   "audit": "ok"
+  },
+  {
+   "split": "tune",
+   "profile": "default",
+   "seed": 4,
+   "baseline_loss": 65829032,
+   "candidate_loss": 34148635,
+   "ratio": 0.5187,
+   "score": 48.1,
+   "plan_p50_s": 0.0119,
+   "plan_p99_s": 0.1009,
+   "plan_max_s": 0.1009,
+   "audit": "ok"
+  },
+  {
+   "split": "tune",
+   "profile": "default",
+   "seed": 5,
+   "baseline_loss": 69922675,
+   "candidate_loss": 27364849,
+   "ratio": 0.3914,
+   "score": 60.9,
+   "plan_p50_s": 0.0108,
+   "plan_p99_s": 0.0291,
+   "plan_max_s": 0.0291,
+   "audit": "ok"
+  },
+  {
+   "split": "tune",
+   "profile": "default",
+   "seed": 6,
+   "baseline_loss": 60184221,
+   "candidate_loss": 24253084,
+   "ratio": 0.403,
+   "score": 59.7,
+   "plan_p50_s": 0.0083,
+   "plan_p99_s": 0.0245,
+   "plan_max_s": 0.0245,
+   "audit": "ok"
+  },
+  {
+   "split": "tune",
+   "profile": "small",
+   "seed": 11,
+   "baseline_loss": 1448913,
+   "candidate_loss": 1032065,
+   "ratio": 0.7123,
+   "score": 28.8,
+   "plan_p50_s": 0.0003,
+   "plan_p99_s": 0.0018,
+   "plan_max_s": 0.0018,
+   "audit": "ok"
+  },
+  {
+   "split": "tune",
+   "profile": "small",
+   "seed": 12,
+   "baseline_loss": 1328259,
+   "candidate_loss": 905758,
+   "ratio": 0.6819,
+   "score": 31.8,
+   "plan_p50_s": 0.0002,
+   "plan_p99_s": 0.0018,
+   "plan_max_s": 0.0018,
+   "audit": "ok"
+  },
+  {
+   "split": "held",
+   "profile": "default",
+   "seed": 101,
+   "baseline_loss": 60511049,
+   "candidate_loss": 34252730,
+   "ratio": 0.5661,
+   "score": 43.4,
+   "plan_p50_s": 0.0126,
+   "plan_p99_s": 0.0276,
+   "plan_max_s": 0.0276,
+   "audit": "ok"
+  },
+  {
+   "split": "held",
+   "profile": "default",
+   "seed": 102,
+   "baseline_loss": 78840320,
+   "candidate_loss": 40276478,
+   "ratio": 0.5109,
+   "score": 48.9,
+   "plan_p50_s": 0.0127,
+   "plan_p99_s": 0.0323,
+   "plan_max_s": 0.0323,
+   "audit": "ok"
+  },
+  {
+   "split": "held",
+   "profile": "default",
+   "seed": 103,
+   "baseline_loss": 66558863,
+   "candidate_loss": 32392549,
+   "ratio": 0.4867,
+   "score": 51.3,
+   "plan_p50_s": 0.0103,
+   "plan_p99_s": 0.0336,
+   "plan_max_s": 0.0336,
+   "audit": "ok"
+  },
+  {
+   "split": "held",
+   "profile": "default",
+   "seed": 104,
+   "baseline_loss": 58242202,
+   "candidate_loss": 33044884,
+   "ratio": 0.5674,
+   "score": 43.3,
+   "plan_p50_s": 0.0073,
+   "plan_p99_s": 0.0179,
+   "plan_max_s": 0.0179,
+   "audit": "ok"
+  },
+  {
+   "split": "held",
+   "profile": "default",
+   "seed": 105,
+   "baseline_loss": 50777632,
+   "candidate_loss": 24886593,
+   "ratio": 0.4901,
+   "score": 51.0,
+   "plan_p50_s": 0.0057,
+   "plan_p99_s": 0.0122,
+   "plan_max_s": 0.0122,
+   "audit": "ok"
+  },
+  {
+   "split": "held",
+   "profile": "large",
+   "seed": 201,
+   "baseline_loss": 238200784,
+   "candidate_loss": 93653143,
+   "ratio": 0.3932,
+   "score": 60.7,
+   "plan_p50_s": 0.0078,
+   "plan_p99_s": 0.0137,
+   "plan_max_s": 0.014,
+   "audit": "ok"
+  },
+  {
+   "split": "held",
+   "profile": "large",
+   "seed": 202,
+   "baseline_loss": 276280059,
+   "candidate_loss": 101043827,
+   "ratio": 0.3657,
+   "score": 63.4,
+   "plan_p50_s": 0.0093,
+   "plan_p99_s": 0.0173,
+   "plan_max_s": 0.0184,
+   "audit": "ok"
+  },
+  {
+   "split": "held",
+   "profile": "small",
+   "seed": 301,
+   "baseline_loss": 1044875,
+   "candidate_loss": 900214,
+   "ratio": 0.8616,
+   "score": 13.8,
+   "plan_p50_s": 0.0003,
+   "plan_p99_s": 0.0023,
+   "plan_max_s": 0.0023,
+   "audit": "ok"
+  },
+  {
+   "split": "held",
+   "profile": "small",
+   "seed": 302,
+   "baseline_loss": 1409866,
+   "candidate_loss": 1028237,
+   "ratio": 0.7293,
+   "score": 27.1,
+   "plan_p50_s": 0.0003,
+   "plan_p99_s": 0.0019,
+   "plan_max_s": 0.0019,
+   "audit": "ok"
+  }
+ ],
+ "note": "in-process planner latency only; HTTP latency in http_latency (if present)",
+ "http": {
+  "note": "real service (uvicorn, 1 worker) played by world_1.World + world_1.audit; baseline = section 14 policy through same stack",
+  "quarters": [
+   {
+    "profile": "default",
+    "seed": 101,
+    "ratio": 0.5661,
+    "baseline_loss": null,
+    "candidate_loss": null,
+    "plan_p99_s": null,
+    "slowest_request_s": null,
+    "audit": null
+   },
+   {
+    "profile": "default",
+    "seed": 102,
+    "ratio": 0.5109,
+    "baseline_loss": 78840320,
+    "candidate_loss": 40276478,
+    "plan_p99_s": 0.0208,
+    "slowest_request_s": 0.0208,
+    "audit": "ok"
+   },
+   {
+    "profile": "default",
+    "seed": 103,
+    "ratio": 0.4867,
+    "baseline_loss": 66558863,
+    "candidate_loss": 32392549,
+    "plan_p99_s": 0.0146,
+    "slowest_request_s": 0.0432,
+    "audit": "ok"
+   },
+   {
+    "profile": "large",
+    "seed": 201,
+    "ratio": 0.3932,
+    "baseline_loss": 238200784,
+    "candidate_loss": 93653143,
+    "plan_p99_s": 0.015,
+    "slowest_request_s": 0.0328,
+    "audit": "ok"
+   }
+  ]
+ }
+}
