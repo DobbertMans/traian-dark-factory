@@ -1,19 +1,17 @@
 # Lead Status — Stage 1
 
 - **Stage:** stage-1 (Track: exposure)
-- **Phase:** Requirements Merged; Bootstrap Under Review
+- **Phase:** `seat/tester` Merged; `seat/builder-core` Re-review Pending
 - **Done:**
-  - Broadcasted full Stage 1 specification (Parts 1/5–5/5) and exclusive module ownership from `fb24518a946663877948dbff6a569137bf102a8e`.
-  - Merged `seat/tester` @ `2cc3d46b45ff9c0ae145a2b3de512d20a0bc9975` (`stages/stage-1/requirements_tester.json`, 25 clauses) into `main` (`--no-ff`).
-  - Merged `seat/reviewer` @ `8c375da2db7f1ece076ba1f2299f86f679276249` (`stages/stage-1/requirements_reviewer.json`, 32 clauses) into `main` (`--no-ff`).
-  - Mechanically merged both lists into `stages/stage-1/requirements.json` (57 clauses total).
-  - Confirmed `POST /tokens` §5 rule (`role` in `{"feed","scanner"}` XOR `team_id`) for `@adrianed516/builder-core`.
+  - Broadcasted Stage 1 specification (Parts 1/5–5/5) and exclusive module ownership.
+  - Merged `seat/tester` + `seat/reviewer` requirement lists and published `stages/stage-1/requirements.json` (57 clauses) at `3c3188960734af5d1cef0c29b69e0c64bbf0528f`.
+  - Logged Rejection #1 on `seat/builder-core` @ `b4fadfc34cfc23a61699ae80ef0cbe7b063bda39` (`validate_tokens` `team_id` regex).
+  - Merged `BRANCH_ACCEPT`'d `seat/tester` black-box suite (`0b898ed43008f5fc543a7108f2a012392afc37c7`) into `main` at `3ab6f88f082f4a6edc9313e7ab32dd455e3d92af`.
 - **In Progress:**
-  - `@ionut.alexandru.lutu/reviewer` Phase 1 code & spec review of `seat/builder-core` bootstrap @ `b4fadfc34cfc23a61699ae80ef0cbe7b063bda39`.
-  - `@adelinabedelici/tester` writing black-box test suite (`stage-1/tests_blackbox/`).
-  - `@alexandermol2006/optimizer` preparing offline `world_1.py` benchmark & planner design.
+  - `@ionut.alexandru.lutu/reviewer` Phase 1 re-review of `seat/builder-core` @ `aa740cd3482bfa5f5a6bf54426cdfdb081ac2bc7`.
+  - `@alexandermol2006/optimizer` planner ready offline (mean 0.552× §14 loss on 9 held-out seeds, max ~0.04s/plan); awaiting bootstrap merge on `main`.
+  - `@denisa.birau209/builder-ui` awaiting bootstrap merge on `main`.
+- **Rejection Counts (Stage 1):**
+  - `seat/builder-core`: 1/3
 - **Next Step:**
-  - Upon `@ionut.alexandru.lutu/reviewer` `BRANCH_ACCEPT` for `seat/builder-core` bootstrap, merge `seat/builder-core` into `main` (`--no-ff`), push, and release `@denisa.birau209/builder-ui`, `@alexandermol2006/optimizer`, and `@adelinabedelici/tester` onto the runnable base.
-- **Pending Branches:**
-  - `seat/builder-core`: `b4fadfc34cfc23a61699ae80ef0cbe7b063bda39` (under Phase 1 review)
-  - `seat/builder-ui`: `e4774726a15b362b224492b244cbb1238c8d360c` (waiting on bootstrap merge)
+  - Merge `seat/builder-core` into `main` (`--no-ff`) upon `BRANCH_ACCEPT` and broadcast the new `main` hash to `@denisa.birau209/builder-ui` and `@alexandermol2006/optimizer`.
