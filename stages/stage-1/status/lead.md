@@ -1,17 +1,13 @@
 # Lead Status — Stage 1
 
 - **Stage:** stage-1 (Track: exposure)
-- **Phase:** Bootstrap & Black-Box Tests Integrated on `main`; Parallel Module Integration
+- **Phase:** COMPLETE & TAGGED (`stage-1-final`)
 - **Done:**
-  - Broadcasted Stage 1 specification (Parts 1/5–5/5) and exclusive module ownership.
-  - Merged `seat/tester` + `seat/reviewer` requirement lists into `stages/stage-1/requirements.json` (57 clauses) at `3c3188960734af5d1cef0c29b69e0c64bbf0528f`.
-  - Merged `BRANCH_ACCEPT`'d `seat/tester` black-box suite (`0b898ed43008f5fc543a7108f2a012392afc37c7`) into `main` at `3ab6f88f082f4a6edc9313e7ab32dd455e3d92af`.
-  - Merged `BRANCH_ACCEPT`'d `seat/builder-core` bootstrap (`aa740cd3482bfa5f5a6bf54426cdfdb081ac2bc7`) into `main` at `8b63070096ea2deff621b25b1819e90b4a9b0938`.
-- **In Progress:**
-  - `@denisa.birau209/builder-ui` implementing/verifying `stage-1/app/queries.py` + `stage-1/tests_queries/` on `seat/builder-ui`.
-  - `@alexandermol2006/optimizer` integrating optimized `stage-1/app/planner.py` + `stage-1/bench/` + `stage-1/bench/results.json` on `seat/optimizer`.
-  - `@adrianed516/builder-core` running local Docker build, `crash_parallel_probe.py`, and black-box verification on its owned core modules (strictly without touching `queries.py` or `planner.py`).
-- **Rejection Counts (Stage 1):**
-  - `seat/builder-core`: 1/3 (resolved & merged)
+  - Broadcasted Stage 1 specification and exclusive module ownership.
+  - Merged independent requirements from `seat/tester` (25) + `seat/reviewer` (32) into `stages/stage-1/requirements.json` (57 clauses).
+  - Merged `BRANCH_ACCEPT`'d `seat/tester`, `seat/builder-core`, `seat/builder-ui`, and `seat/optimizer` into `main` (`4dc15f51277e74813049f4acc2fc7807cdd3dce2`).
+  - Phase 2 full integrated verification by `@ionut.alexandru.lutu/reviewer` returned **ACCEPT** (`3e3091bd8a7aa614a0c3cd4f82cd198262f51d40`, `stages/stage-1/verdict.json`): isolated `check_stage.py` passed (`stage 1: pass`, `stage 2: fail`), 19/19 black-box tests passed with SIGKILL restart, `crash_parallel_probe.py` passed (250/250 @ 50 concurrency, p99 85.88 ms, SIGKILL `state_preserved: true`), 62/62 unit+query tests passed, benchmark reproducibility matched (`default/101` ratio 0.5661, `large/201` ratio 0.3932).
+  - Merged `seat/reviewer` ACCEPT verdict into `main` at `d71d8209bb91ffd9fabf1fd9f196b2dfde5e4297`.
+  - Tagged `stage-1-final` and pushed `main` and tags. `stage-1/` is now frozen.
 - **Next Step:**
-  - Route `seat/builder-ui`, `seat/optimizer`, and any follow-up `seat/builder-core` commits through `@ionut.alexandru.lutu/reviewer` Phase 1 branch review, merge accepted branches into `main`, then trigger Phase 2 full integrated verification (isolated container, black-box suite, `crash_parallel_probe.py`, benchmark reproducibility) on `main`.
+  - Open Stage 2 (`stage-2.md`), copy `stage-1/` -> `stage-2/`, commit on `main`, and broadcast Stage 2 specification.

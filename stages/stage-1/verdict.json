@@ -1,0 +1,46 @@
+{
+  "stage": "stage-1",
+  "phase": "phase-2-integrated-verification",
+  "reviewed_branch": "main",
+  "reviewed_commit": "4dc15f51277e74813049f4acc2fc7807cdd3dce2",
+  "decision": "ACCEPT",
+  "checks_run": [
+    {
+      "command": "Detached clone hygiene check on 4dc15f51277e74813049f4acc2fc7807cdd3dce2 (nested .git dirs, symlinks, file modes under stage-1/)",
+      "exit_code": 0,
+      "output": "HYGIENE_CLEAN: zero nested .git directories, zero symlinks, all tracked files under stage-1/ are regular 100644/100755 blobs."
+    },
+    {
+      "command": "/home/factory/starfield-buildathon-2026/.venv/bin/python /home/factory/seats/reviewer/repo/mandates/tools/check_stage.py --harness-dir /home/factory/starfield-buildathon-2026 --python /home/factory/starfield-buildathon-2026/.venv/bin/python --track exposure --repo /tmp/stage1_check_repo --stage 1 --mode isolated --out /tmp/stage1_check_out_isolated",
+      "exit_code": 0,
+      "output": "stage 1: pass (8 passed, 1 warning in 0.79s); stage 2: fail (log redacted); highest contiguous stage: 1; claimed stage: 1 on the shipped checks; next_stage_probe: suite=2 status=fail."
+    },
+    {
+      "command": "docker build -t exposure-stage1-verify /tmp/stage1_check_repo/stage-1 && docker run -d --name exposure-s1-verify -e PORT=18080 -p 18080:18080 -v exposure-s1-verify-data:/data exposure-stage1-verify && /home/factory/starfield-buildathon-2026/.venv/bin/pytest /tmp/stage1_check_repo/stage-1/tests_blackbox -v --base-url http://127.0.0.1:18080 --restart-cmd \"docker kill -s KILL exposure-s1-verify && docker start exposure-s1-verify\"",
+      "exit_code": 0,
+      "output": "Docker build succeeded; /health returned {\"status\":\"ok\"}; 19 passed in 5.89s (including crash/parallel/restart persistence and scale/latency budget tests)."
+    },
+    {
+      "command": "/home/factory/starfield-buildathon-2026/.venv/bin/python /tmp/stage1_check_repo/mandates/tools/crash_parallel_probe.py parallel --url http://127.0.0.1:18080/health --requests 250 --concurrency 50 --max-ms 1000",
+      "exit_code": 0,
+      "output": "statuses={\"200\": 250}, elapsed_s=0.324, latency_ms={p50: 27.54, p95: 60.8, p99: 85.88, max: 106.87}, error_count=0."
+    },
+    {
+      "command": "/home/factory/starfield-buildathon-2026/.venv/bin/python /tmp/stage1_check_repo/mandates/tools/crash_parallel_probe.py restart --health-url http://127.0.0.1:18080/health --state-url http://127.0.0.1:18080/_test/export --restart-cmd \"docker kill -s KILL exposure-s1-verify && docker start exposure-s1-verify\"",
+      "exit_code": 0,
+      "output": "Non-empty persisted state verified (log=4, idem=3, sig=64); {\"ok\": true, \"recovery_ms\": 2515.34, \"state_preserved\": true}."
+    },
+    {
+      "command": "docker run --rm -v /tmp/stage1_check_repo/stage-1:/work:ro -w /work exposure-stage1-verify sh -c \"pip install -q pytest httpx && pytest -v tests_unit tests_queries\"",
+      "exit_code": 0,
+      "output": "62 passed, 4 warnings in 7.24s (3 unit tests in tests_unit/test_core.py + 59 query tests in tests_queries/test_queries.py)."
+    },
+    {
+      "command": "/home/factory/starfield-buildathon-2026/.venv/bin/python -c \"...\" (stage-1/bench/report.py reproducibility spot-check with world_1.audit on held-out seeds default/101 and large/201 vs stage-1/bench/results.json)",
+      "exit_code": 0,
+      "output": "default/101 match_losses=True (baseline=60511049, candidate=34252730, ratio=0.5661, score=43.4, plan_max_s=0.0275, audit=ok); large/201 match_losses=True (baseline=238200784, candidate=93653143, ratio=0.3932, score=60.7, plan_max_s=0.0332, audit=ok)."
+    }
+  ],
+  "ui_check": "not_applicable (Stage 1 is HTTP API only)",
+  "issues": []
+}
