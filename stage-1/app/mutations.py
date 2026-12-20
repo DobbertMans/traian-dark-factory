@@ -18,7 +18,7 @@ MAX_DAY = 10 ** 15
 
 
 def _day(body: dict) -> int:
-    return req_int(body, "day", 0, MAX_DAY)
+    return req_int(body, "day", 0)
 
 
 def _vt(s: str) -> tuple:
@@ -109,9 +109,7 @@ def validate_tokens(body: Any, path: dict) -> dict:
             raise bad("role must be feed or scanner")
         a["role"] = body["role"]
     else:
-        if not isinstance(body["team_id"], str):
-            raise bad("team_id must be a string")
-        a["team_id"] = body["team_id"]
+        a["team_id"] = req_id(body["team_id"], "team_id")
     return a
 
 

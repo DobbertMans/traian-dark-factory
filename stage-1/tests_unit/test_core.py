@@ -80,6 +80,11 @@ class CoreTest(unittest.TestCase):
         self.assertEqual(self.c.get("/deployments/d1", headers=H("N1")).status_code, 200)
         self.assertEqual(self.post("/tokens", "O", {"role": "feed", "token": "T1", "day": 1}, "t2").json()["error"]["code"], "token_taken")
 
+    def test_tokens_bad_team_id(self):
+        for tid in ("", "bad id!"):
+            r = self.post("/tokens", "O", {"team_id": tid, "token": "X", "day": 0}, "bt" + str(len(tid)))
+            self.assertEqual(r.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()
