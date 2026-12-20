@@ -1,24 +1,29 @@
 {
   "stage": "stage-1",
   "phase": "phase-1-branch-review",
-  "reviewed_branch": "seat/builder-ui",
-  "reviewed_commit": "8b5de730fb160fb42d07d0da19d6db07966030b1",
+  "reviewed_branch": "seat/optimizer",
+  "reviewed_commit": "144c696b6bfbea7ecb94986cdeda37f9d78b9404",
   "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --stat origin/main..8b5de730fb160fb42d07d0da19d6db07966030b1 && git ls-tree -r -l 8b5de730fb160fb42d07d0da19d6db07966030b1 stage-1/app/queries.py stage-1/tests_queries",
+      "command": "git diff --stat 2602635565cea19ec27f0a3cb3540cb04e0378f3..144c696b6bfbea7ecb94986cdeda37f9d78b9404 && git ls-tree -r -l 144c696b6bfbea7ecb94986cdeda37f9d78b9404 stage-1/app/planner.py stage-1/bench",
       "exit_code": 0,
-      "output": "4 files changed (stage-1/app/queries.py, stage-1/tests_queries/conftest.py, stage-1/tests_queries/test_queries.py, stages/stage-1/status/builder-ui.md); all 100644 blobs within builder-ui exclusive ownership; zero symlinks, submodules, .git subdirs, or credentials."
+      "output": "12 files changed (stage-1/app/planner.py, 10 files in stage-1/bench/, stages/stage-1/status/optimizer.md); all 100644 blobs within optimizer exclusive ownership; zero symlinks, submodules, .git subdirs, or credentials; disjoint from builder-ui main merge."
     },
     {
-      "command": "python3 -m py_compile stage-1/app/queries.py stage-1/tests_queries/*.py",
+      "command": "python3 -m py_compile stage-1/app/planner.py stage-1/bench/*.py && python3 -m json.tool stage-1/bench/results.json > /dev/null",
       "exit_code": 0,
-      "output": "PY_COMPILE_OK"
+      "output": "COMPILE_AND_JSON_OK"
     },
     {
-      "command": "python3 -c \"from app import models, storage, mutations, queries; ...\" (direct verification of ASCII-only limit parsing, lexicographical d1 < d10 < d2 cursor pagination, cross-team 404 masking, and single-pass get_summary)",
+      "command": "python3 -c \"...\" (max-scale Stage 1 stress test: 300 deployments x 30 pkgs, 3,000 releases, 600 advisories, 17,370 simultaneous open exposures; exhaustive Rule 3, Rule 4, non-mutation, and latency verification)",
       "exit_code": 0,
-      "output": "queries.py direct verification PASSED"
+      "output": "day=7 slots=0 -> 0 upgrades in 5.2ms; slots=50 -> 382.9ms; slots=1000 -> 376.4ms; day=14 slots=150 -> 376.2ms; Max-scale Rule 3 & Rule 4 & latency verification PASSED"
+    },
+    {
+      "command": "Audit of stage-1/bench/results.json and stage-1/app/planner.py",
+      "exit_code": 0,
+      "output": "Pure stdlib planner (read-only on state). Beats §14 starting policy on all 17 in-process quarters (tune mean 0.5136, held mean 0.5523, large 0.3932/0.3657) and 4 real-HTTP quarters (ratios 0.5661/0.5109/0.4867/0.3932, plan p99 <= 0.0208s, slowest req <= 0.0432s, audit=ok)."
     }
   ],
   "ui_check": "not_applicable (Stage 1 is HTTP API only)",
