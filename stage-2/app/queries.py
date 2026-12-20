@@ -60,18 +60,22 @@ def get_advisory(state, caller, advisory_id) -> dict:
     return {"advisory": advisory_view(adv)}
 
 
-def list_exposures(state, caller, deployment_id, limit, after) -> dict:
+def list_exposures(state, caller, deployment_id, limit, after, ecosystem=None) -> dict:
     # Ids first (§4), then the values of the remaining query parameters.
     if deployment_id is not None:
         _visible_deployment(state, caller, deployment_id)
     page_size = _parse_limit(limit)
     cursor = _parse_after(after)
+    if ecosystem is not None and ecosystem not in ("plain", "wren", "heron", "crane"):
+        raise _invalid("unknown ecosystem")
 
     team_only = caller.role == "team"
     deployments = state.deployments
 
     def wanted(key) -> bool:
         if deployment_id is not None and key[0] != deployment_id:
+            return False
+        if ecosystem is not None and state.exposures[key]["ecosystem"] != ecosystem:
             return False
         if team_only and deployments[key[0]]["team_id"] != caller.team_id:
             return False
