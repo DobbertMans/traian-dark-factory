@@ -1,21 +1,26 @@
 {
   "stage": "stage-2",
   "phase": "phase-1-branch-review",
-  "reviewed_branch": "seat/tester",
-  "reviewed_commit": "a160b60e38b445647b59c1f2b43d416365ed0f62",
+  "reviewed_branch": "seat/builder-ui",
+  "reviewed_commit": "6c230e7cf1b203b8fb918265b53200381bd8cc18",
   "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --stat 2ea2b76531f8151aec334ec039eba377bec4e64c..a160b60e38b445647b59c1f2b43d416365ed0f62 && git diff 1d3ea54f1758759eefed6a896c7fbe3f3d6fc29a..a160b60e38b445647b59c1f2b43d416365ed0f62 -- stage-2/tests_blackbox",
+      "command": "git diff --stat 8892d0adf96ddc17a6b421c7127e54089babcbcc..6c230e7cf1b203b8fb918265b53200381bd8cc18 && check file modes & external URLs",
       "exit_code": 0,
-      "output": "9 files changed (only stage-2/tests_blackbox/ and stages/stage-2/status/tester.md; stage-1/ and stage-2/app/ untouched). Verified all 3 blocking issues fixed cleanly: crane order '1.0~~' < '1.0~' < '1.0~rc1', post-login visibility & set-based 5-option check for exposures-ecosystem/dashboard-refresh, and removal of contradictory input-edit-before-refresh check."
+      "output": "8 files changed (only stage-2/app/dashboard.py, stage-2/app/static/dashboard.{css,js}, stage-2/tests_queries/{conftest,test_dashboard_page,test_ecosystems,test_queries}.py, and stages/stage-2/status/builder-ui.md). MODES_OK; stage-1/ and all other stage-2/app/ files untouched; CSS_ZERO_EXTERNAL_URLS_OK; dashboard.py serves self-hosted /static/dashboard.{css,js}?v=<sha1> only with zero inline scripts and textContent-only DOM writes."
     },
     {
-      "command": "python3 -m py_compile stage-2/tests_blackbox/*.py && pytest --collect-only -q stage-2/tests_blackbox && grep -rnE '^\\s*(from|import)\\s+app\\b' stage-2/tests_blackbox",
+      "command": "docker build -t exposure-s2-ui-review stage-2 && docker run --rm exposure-s2-ui-review pytest -v tests_queries",
       "exit_code": 0,
-      "output": "35 tests collected in 0.27s; py_compile OK; NO_APP_IMPORTS_OK."
+      "output": "84 passed, 4 warnings in 9.07s."
+    },
+    {
+      "command": "Playwright live UI verification (verify_ui_s2.py) against Docker container serving 6c230e7cf1b203b8fb918265b53200381bd8cc18 on 127.0.0.1:18082 (60 open exposures across plain/heron/crane/wren)",
+      "exit_code": 0,
+      "output": "Verified pre-login hidden fleet, bad/non-ops token gating ('', 'nope', 'tok-t1', 'tok-feed', 'tok-scanner' -> dashboard-error visible & zero fleet visible), valid tok-ops load (exact plain-integer summary-* counts, 50-row cap matching API order, exact row -package/-version/-due/-state testids), 5-option exposures-ecosystem filter ('heron' -> 15 rows), dashboard-refresh preserving filter, and re-opening with non-ops token clearing/hiding fleet. UI_OK desktop (1440x900): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; UI_OK mobile (375x812): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0."
     }
   ],
-  "ui_check": "not_applicable (black-box test suite branch review)",
+  "ui_check": "passed at 1440x900 (desktop) and 375x812 (mobile): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; all required data-testid elements, pre-login/error gating, 5-option ecosystem filter, refresh filter persistence, 50-row cap/order, and self-hosted static assets verified.",
   "issues": []
 }
