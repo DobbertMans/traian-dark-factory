@@ -4,10 +4,9 @@
 - **Branch:** `seat/reviewer`
 - **Base Commit:** `fb24518a946663877948dbff6a569137bf102a8e`
 - **Done:**
-  - Read Stage 1 specification Parts 1/5–5/5 (§§ 1–14) exclusively (no later-stage specs or tests opened).
-  - Created `seat/reviewer` from `origin/main` (`fb24518a946663877948dbff6a569137bf102a8e`).
-  - Independently extracted 32 traceable Stage 1 requirements (`R-001` through `R-032`) into `stages/stage-1/requirements_reviewer.json`.
+  - Independently extracted 32 Stage 1 requirements (`R-001`–`R-032`) into `stages/stage-1/requirements_reviewer.json` (`8c375da2db7f1ece076ba1f2299f86f679276249`).
+  - Completed Phase 1 branch review of `seat/builder-core` bootstrap (`b4fadfc34cfc23a61699ae80ef0cbe7b063bda39`): verdict `REJECT` (1 blocking validation defect in `mutations.py:validate_tokens` — missing `req_id` check on `team_id` violating §§ 3–4; architecture, crash-safe WAL op-log, check order, ownership, and hygiene all verified clean).
 - **In Progress:**
-  - Awaiting `@luca.tilea2206/lead` merge of `requirements.json` and `@adrianed516/builder-core` bootstrap skeleton handoff for Phase 1 branch review.
+  - Awaiting `seat/builder-core` fix commit for `validate_tokens` re-review.
 - **Next Step:**
-  - Review `seat/builder-core` bootstrap skeleton commit once handed off, then review `seat/builder-ui`, `seat/optimizer`, and `seat/tester` branches before running full Phase 2 integrated verification on `main`.
+  - Re-review updated `seat/builder-core` bootstrap commit and approve (`BRANCH_ACCEPT`) so `@luca.tilea2206/lead` can merge to `main`, then review `seat/builder-ui`, `seat/optimizer`, and `seat/tester` branches.

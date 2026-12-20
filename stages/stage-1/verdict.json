@@ -1,0 +1,45 @@
+{
+  "stage": "stage-1",
+  "phase": "phase-1-branch-review",
+  "reviewed_branch": "seat/builder-core",
+  "reviewed_commit": "b4fadfc34cfc23a61699ae80ef0cbe7b063bda39",
+  "decision": "REJECT",
+  "checks_run": [
+    {
+      "command": "git diff --stat origin/main..b4fadfc34cfc23a61699ae80ef0cbe7b063bda39 && git ls-tree -r -l b4fadfc34cfc23a61699ae80ef0cbe7b063bda39 stage-1 stages/stage-1/status/builder-core.md",
+      "exit_code": 0,
+      "output": "14 files changed, 1047 insertions(+); all 100644 blobs within builder-core Stage 1 bootstrap ownership; no symlinks, submodules, .git subdirs, or credentials."
+    },
+    {
+      "command": "python3 -c \"from app import models; ...\" (version/regex boundary probe against models.py)",
+      "exit_code": 0,
+      "output": "All version/regex checks PASSED"
+    },
+    {
+      "command": "python3 -c \"from app import models, storage, mutations, queries, planner; ...\" (exposure lifecycle, fix_by immutability, SLA/weight/overdue, SQLite WAL replay probe)",
+      "exit_code": 0,
+      "output": "All lifecycle/SLA/weight/persistence assertions PASSED"
+    },
+    {
+      "command": "python3 -c \"import sys; sys.path.insert(0, '/tmp/review_bc/stage-1'); from app import mutations; print('empty:', mutations.validate_tokens({'team_id': '', 'token': 'tok1', 'day': 1}, {})); print('bad:', mutations.validate_tokens({'team_id': 'bad id!', 'token': 'tok1', 'day': 1}, {}))\"",
+      "exit_code": 0,
+      "output": "empty: {'token': 'tok1', 'day': 1, 'team_id': ''}\nbad: {'token': 'tok1', 'day': 1, 'team_id': 'bad id!'}"
+    }
+  ],
+  "ui_check": "not_applicable (Stage 1 is HTTP API only)",
+  "issues": [
+    {
+      "severity": "blocking",
+      "file": "stage-1/app/mutations.py",
+      "clause": "§3 Names (IDs match ^[A-Za-z0-9_.:-]{1,64}$) & §4 Runtime contract (body validation 422 validation_failed before repeated key / stale_time / state)",
+      "description": "validate_tokens only checks isinstance(body['team_id'], str) instead of validating team_id against ID_RE via req_id(body['team_id'], 'team_id'). As a result, POST /tokens with invalid team_id values like '' or 'bad id!' bypasses step 4 (422 validation_failed), proceeds to idempotency recording, and returns 409 stale_time or 404 not_found instead of 422 validation_failed.",
+      "fix": "In stage-1/app/mutations.py validate_tokens, replace the isinstance check with a['team_id'] = req_id(body['team_id'], 'team_id')."
+    },
+    {
+      "severity": "non-blocking",
+      "file": "stage-1/app/mutations.py",
+      "clause": "§3 Days (an integer 0 or more)",
+      "description": "_day() caps day at MAX_DAY = 10**15 via req_int(body, 'day', 0, MAX_DAY); spec §3 has no upper bound on day. Prefer req_int(body, 'day', 0)."
+    }
+  ]
+}
