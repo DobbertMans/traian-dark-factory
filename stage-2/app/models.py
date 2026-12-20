@@ -100,3 +100,11 @@ def fix_by_offset(severity: int) -> int:
     if severity >= 40:
         return 90
     return 180
+
+
+def req_eco(body: dict) -> str:
+    from .versions import ECOSYSTEMS
+    e = body.get("ecosystem", "plain")
+    if e not in ECOSYSTEMS:
+        raise bad("unknown ecosystem")
+    return e

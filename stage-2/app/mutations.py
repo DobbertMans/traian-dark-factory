@@ -10,28 +10,25 @@ from __future__ import annotations
 
 from typing import Any
 
-from .models import (ApiError, bad, fmt_version, is_int, parse_version, req_criticality, req_id,
+from .models import (ApiError, bad, is_int, req_criticality, req_eco, req_id,
                      req_int, req_obj, req_pkg, req_windows)
 from .storage import State
+from .versions import parse as vparse
 
-MAX_DAY = 10 ** 15
+# Log args written by the stage-1 service carry no "ecosystem"; it defaults to "plain".
 
 
 def _day(body: dict) -> int:
     return req_int(body, "day", 0)
 
 
-def _vt(s: str) -> tuple:
-    return parse_version(s)
-
-
-def _ranges_view(adv: dict) -> list:
-    return [{"introduced": fmt_version(i) if i else None, "fixed": fmt_version(f) if f else None}
-            for i, f in adv["ranges"]]
+def _eco(a: dict) -> str:
+    return a.get("ecosystem", "plain")
 
 
 def advisory_view(adv: dict) -> dict:
-    return {"advisory_id": adv["advisory_id"], "package": adv["package"], "ranges": _ranges_view(adv),
+    return {"advisory_id": adv["advisory_id"], "ecosystem": adv["ecosystem"], "package": adv["package"],
+            "ranges": [{"introduced": i, "fixed": f} for i, f in adv["ranges_text"]],
             "severity": adv["severity"], "likelihood": adv["likelihood"],
             "published_day": adv["published_day"], "exploited_day": adv["exploited_day"]}
 
@@ -39,7 +36,8 @@ def advisory_view(adv: dict) -> dict:
 def deployment_view(dep: dict) -> dict:
     return {"deployment_id": dep["deployment_id"], "team_id": dep["team_id"],
             "criticality": dep["criticality"], "windows": list(dep["windows"]),
-            "packages": [{"package": p, "version": fmt_version(v)} for p, v in sorted(dep["packages"].items())],
+            "packages": [{"ecosystem": pk[0], "package": pk[1], "version": dep["package_text"][pk]}
+                         for pk in sorted(dep["packages"])],
             "last_scan_day": dep["last_scan_day"]}
 
 
@@ -89,7 +87,8 @@ def apply_reset(_: State, a: dict) -> State:
     s.used_tokens = set(s.tokens)
     for did, tid, crit, win in a["deployments"]:
         s.deployments[did] = {"deployment_id": did, "team_id": tid, "criticality": crit,
-                              "windows": list(win), "packages": {}, "last_scan_day": None}
+                              "windows": list(win), "packages": {}, "package_text": {},
+                              "last_scan_day": None}
     return s
 
 
@@ -134,30 +133,77 @@ def apply_tokens(s: State, a: dict):
 
 # ---------------- releases ----------------
 def validate_releases(body: Any, path: dict) -> dict:
-    req_obj(body, {"package", "version", "day"})
+    req_obj(body, {"package", "version", "day"}, {"ecosystem"})
+    eco = req_eco(body)
     req_pkg(body["package"])
-    parse_version(body["version"])
-    return {"package": body["package"], "version": body["version"], "day": _day(body)}
+    vparse(eco, body["version"])
+    return {"ecosystem": eco, "package": body["package"], "version": body["version"], "day": _day(body)}
+
+
+def _pkv(a: dict) -> tuple:
+    eco = _eco(a)
+    return (eco, a["package"]), vparse(eco, a["version"])
 
 
 def check_releases(s: State, a: dict) -> None:
-    if (a["package"], _vt(a["version"])) in s.release_set:
+    if _pkv(a) in s.release_set:
         raise ApiError(409, "already_released", "release exists")
 
 
 def apply_releases(s: State, a: dict):
-    v = _vt(a["version"])
-    s.release_set.add((a["package"], v))
-    s.release_day[(a["package"], v)] = a["day"]
-    lst = s.releases.setdefault(a["package"], [])
+    pk, v = _pkv(a)
+    s.release_set.add((pk, v))
+    s.release_text[(pk, v)] = a["version"]
+    s.release_day[(pk, v)] = a["day"]
+    lst = s.releases.setdefault(pk, [])
     lst.append(v)
     lst.sort()
-    return 201, {"release": {"package": a["package"], "version": a["version"], "day": a["day"]}}
+    return 201, {"release": {"ecosystem": pk[0], "package": pk[1], "version": a["version"], "day": a["day"]}}
+
+
+# ---------------- yanks ----------------
+validate_yanks = validate_releases
+
+
+def check_yanks(s: State, a: dict) -> None:
+    k = _pkv(a)
+    if k not in s.release_set:
+        raise ApiError(409, "unknown_release", "version not released")
+    if k in s.yanked:
+        raise ApiError(409, "already_yanked", "release already yanked")
+
+
+def apply_yanks(s: State, a: dict):
+    k = _pkv(a)
+    s.yanked.add(k)
+    return 200, {"yank": {"ecosystem": k[0][0], "package": k[0][1], "version": s.release_text[k], "day": a["day"]}}
+
+
+# ---------------- freezes ----------------
+def validate_freezes(body: Any, path: dict) -> dict:
+    req_obj(body, {"deployment_id", "from", "until", "day"})
+    day = _day(body)
+    req_id(body["deployment_id"], "deployment_id")
+    frm = req_int(body, "from", day)
+    until = req_int(body, "until", frm)
+    return {"deployment_id": body["deployment_id"], "from": frm, "until": until, "day": day}
+
+
+def check_freezes(s: State, a: dict, caller=None) -> None:
+    dep = s.deployments.get(a["deployment_id"])
+    if dep is None or (caller is not None and caller.role == "team" and dep["team_id"] != caller.team_id):
+        raise ApiError(404, "not_found", "unknown deployment")
+
+
+def apply_freezes(s: State, a: dict):
+    s.freezes.setdefault(a["deployment_id"], []).append((a["from"], a["until"]))
+    return 201, {"freeze": {"deployment_id": a["deployment_id"], "from": a["from"], "until": a["until"], "day": a["day"]}}
 
 
 # ---------------- advisories ----------------
 def validate_advisories(body: Any, path: dict) -> dict:
-    req_obj(body, {"advisory_id", "package", "ranges", "severity", "likelihood", "day"})
+    req_obj(body, {"advisory_id", "package", "ranges", "severity", "likelihood", "day"}, {"ecosystem"})
+    eco = req_eco(body)
     req_id(body["advisory_id"], "advisory_id")
     req_pkg(body["package"])
     rs = body["ranges"]
@@ -166,12 +212,12 @@ def validate_advisories(body: Any, path: dict) -> dict:
     ranges = []
     for r in rs:
         req_obj(r, {"introduced", "fixed"}, what="range")
-        i = None if r["introduced"] is None else parse_version(r["introduced"])
-        f = None if r["fixed"] is None else parse_version(r["fixed"])
+        i = None if r["introduced"] is None else vparse(eco, r["introduced"])
+        f = None if r["fixed"] is None else vparse(eco, r["fixed"])
         if i is not None and f is not None and not i < f:
             raise bad("introduced must be older than fixed")
         ranges.append([r["introduced"], r["fixed"]])
-    return {"advisory_id": body["advisory_id"], "package": body["package"], "ranges": ranges,
+    return {"advisory_id": body["advisory_id"], "ecosystem": eco, "package": body["package"], "ranges": ranges,
             "severity": req_int(body, "severity", 0, 100), "likelihood": req_int(body, "likelihood", 0, 1000),
             "day": _day(body)}
 
@@ -182,14 +228,18 @@ def check_advisories(s: State, a: dict) -> None:
 
 
 def apply_advisories(s: State, a: dict):
-    adv = {"advisory_id": a["advisory_id"], "package": a["package"],
-           "ranges": [(None if i is None else _vt(i), None if f is None else _vt(f)) for i, f in a["ranges"]],
+    eco = _eco(a)
+    pk = (eco, a["package"])
+    adv = {"advisory_id": a["advisory_id"], "ecosystem": eco, "package": a["package"], "pk": pk,
+           "ranges": [(None if i is None else vparse(eco, i), None if f is None else vparse(eco, f))
+                      for i, f in a["ranges"]],
+           "ranges_text": [[i, f] for i, f in a["ranges"]],
            "severity": a["severity"], "likelihood": a["likelihood"],
            "published_day": a["day"], "exploited_day": None}
     s.advisories[adv["advisory_id"]] = adv
-    s.adv_by_pkg.setdefault(adv["package"], []).append(adv["advisory_id"])
-    for did in s.dep_by_pkg.get(adv["package"], ()):
-        if s.affects(adv, s.deployments[did]["packages"][adv["package"]]):
+    s.adv_by_pkg.setdefault(pk, []).append(adv["advisory_id"])
+    for did in s.dep_by_pkg.get(pk, ()):
+        if s.affects(adv, s.deployments[did]["packages"][pk]):
             s.open_exposure(did, adv["advisory_id"], a["day"])
     return 201, {"advisory": advisory_view(adv)}
 
@@ -218,19 +268,26 @@ def validate_scans(body: Any, path: dict) -> dict:
         raise bad("packages must be a list")
     pk = []
     for p in body["packages"]:
-        req_obj(p, {"package", "version"}, what="package")
+        req_obj(p, {"package", "version"}, {"ecosystem"}, what="package")
+        eco = req_eco(p)
         req_pkg(p["package"])
-        parse_version(p["version"])
-        pk.append([p["package"], p["version"]])
-    if len({p for p, _ in pk}) != len(pk):
+        vparse(eco, p["version"])
+        pk.append([eco, p["package"], p["version"]])
+    if len({(e, p) for e, p, _ in pk}) != len(pk):
         raise bad("package listed twice")
     return {"deployment_id": path["deployment_id"], "day": day, "packages": pk}
 
 
+def _scan_entries(a: dict):
+    for e in a["packages"]:
+        eco, p, v = ("plain", e[0], e[1]) if len(e) == 2 else e
+        yield (eco, p), vparse(eco, v), v
+
+
 def check_scans(s: State, a: dict) -> None:
-    for p, v in a["packages"]:
-        if (p, _vt(v)) not in s.release_set:
-            raise ApiError(409, "unknown_release", f"{p} {v} not released")
+    for pk, key, v in _scan_entries(a):
+        if (pk, key) not in s.release_set:
+            raise ApiError(409, "unknown_release", f"{pk[0]} {pk[1]} {v} not released")
 
 
 def apply_scans(s: State, a: dict):
@@ -238,7 +295,10 @@ def apply_scans(s: State, a: dict):
     dep = s.deployments[did]
     for p in dep["packages"]:
         s.dep_by_pkg.get(p, set()).discard(did)
-    dep["packages"] = {p: _vt(v) for p, v in a["packages"]}
+    dep["packages"], dep["package_text"] = {}, {}
+    for pk, key, v in _scan_entries(a):
+        dep["packages"][pk] = key
+        dep["package_text"][pk] = v
     dep["last_scan_day"] = day
     for p in dep["packages"]:
         s.dep_by_pkg.setdefault(p, set()).add(did)
@@ -295,7 +355,10 @@ def prepare_plans(s: State, a: dict) -> None:
 
 
 def apply_plans(s: State, a: dict):
-    plan = {"day": a["day"], "slots": a["slots"], "upgrades": a["upgrades"]}
+    ups = [u if "ecosystem" in u else {"deployment_id": u["deployment_id"], "ecosystem": "plain",
+                                       "package": u["package"], "version": u["version"]}
+           for u in a["upgrades"]]
+    plan = {"day": a["day"], "slots": a["slots"], "upgrades": ups}
     s.plans[a["day"]] = plan
     return 201, {"plan": plan}
 
@@ -307,6 +370,8 @@ def _noop(s, a):
 OPS = {
     "tokens": (validate_tokens, check_tokens, apply_tokens),
     "releases": (validate_releases, check_releases, apply_releases),
+    "yanks": (validate_yanks, check_yanks, apply_yanks),
+    "freezes": (validate_freezes, check_freezes, apply_freezes),
     "advisories": (validate_advisories, check_advisories, apply_advisories),
     "exploited": (validate_exploited, check_exploited, apply_exploited),
     "scans": (validate_scans, check_scans, apply_scans),
