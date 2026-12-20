@@ -18,17 +18,23 @@ from .models import fix_by_offset
 
 
 class State:
-    """Contract for queries.py / planner.py (read-only access):
+    """Contract for queries.py / planner.py / dashboard.py (read-only access).
+
+    A package key `pk` is the tuple (ecosystem, name). A version key is the sort key
+    from versions.parse(ecosystem, text); equal keys = "the same version".
     deployments[id] = {deployment_id, team_id, criticality, windows: list[int],
-                       packages: dict[pkg -> version tuple], last_scan_day}
-    releases[pkg] = sorted list of version tuples; release_day[(pkg, tuple)] = day
-    advisories[id] = {advisory_id, package, ranges: [(intro|None, fixed|None)] tuples,
-                      severity, likelihood, published_day, exploited_day}
-    adv_by_pkg[pkg] = [advisory_id]; dep_by_pkg[pkg] = {deployment_id}
-    exposures[(dep_id, adv_id)] = {deployment_id, advisory_id, package, opened_day, fix_by}
-      (use exposure_view() for the public dict incl. version/exploited/overdue)
+                       packages: {pk: version key}, package_text: {pk: text as scanned},
+                       last_scan_day}
+    releases[pk] = sorted list of version keys; release_text[(pk, key)] = text as released;
+    release_day[(pk, key)] = day; release_set = {(pk, key)}; yanked = {(pk, key)}
+    advisories[id] = {advisory_id, ecosystem, package, pk, ranges: [(intro key|None, fixed key|None)],
+                      ranges_text: [[intro|None, fixed|None]], severity, likelihood,
+                      published_day, exploited_day}
+    adv_by_pkg[pk] = [advisory_id]; dep_by_pkg[pk] = {deployment_id}
+    freezes[deployment_id] = [(from, until)]; is_frozen(dep_id, day)
+    exposures[(dep_id, adv_id)] = {deployment_id, advisory_id, ecosystem, package, pk, opened_day, fix_by}
+      (exposure_view() gives the public dict incl. version/exploited/overdue)
     plans[day] = {day, slots, upgrades}; max_day (alias highest_day).
-    Versions are tuples; models.fmt_version() renders them.
     """
 
     @property
@@ -36,22 +42,24 @@ class State:
         return self.max_day
 
     def __init__(self) -> None:
-        self.teams: dict[str, dict] = {}            # team_id -> {}
-        self.tokens: dict[str, tuple] = {}          # token -> (role, team_id)
+        self.teams: dict[str, dict] = {}
+        self.tokens: dict[str, tuple] = {}
         self.used_tokens: set[str] = set()
-        self.deployments: dict[str, dict] = {}      # id -> record
-        self.releases: dict[str, list] = {}         # package -> sorted [version tuple]
+        self.deployments: dict[str, dict] = {}
+        self.releases: dict[tuple, list] = {}
         self.release_set: set[tuple] = set()
-        self.release_day: dict[tuple, int] = {}        # (package, version tuple)
-        self.advisories: dict[str, dict] = {}       # id -> record (ranges as tuples)
-        self.adv_by_pkg: dict[str, list] = {}       # package -> [advisory_id]
-        self.dep_by_pkg: dict[str, set] = {}        # package -> {deployment_id}
-        self.exposures: dict[tuple, dict] = {}      # (dep, adv) -> open exposure
+        self.release_text: dict[tuple, str] = {}
+        self.release_day: dict[tuple, int] = {}
+        self.yanked: set[tuple] = set()
+        self.advisories: dict[str, dict] = {}
+        self.adv_by_pkg: dict[tuple, list] = {}
+        self.dep_by_pkg: dict[tuple, set] = {}
+        self.freezes: dict[str, list] = {}
+        self.exposures: dict[tuple, dict] = {}
         self.closed_exposures: list[dict] = []
         self.plans: dict[int, dict] = {}
         self.max_day = 0
 
-    # ---- helpers shared by mutations / queries / planner ----
     @staticmethod
     def in_range(v: tuple, rng: tuple) -> bool:
         intro, fixed = rng
@@ -59,6 +67,9 @@ class State:
 
     def affects(self, adv: dict, v: tuple) -> bool:
         return any(self.in_range(v, r) for r in adv["ranges"])
+
+    def is_frozen(self, dep_id: str, day: int) -> bool:
+        return any(f <= day <= u for f, u in self.freezes.get(dep_id, ()))
 
     def weight(self, exp: dict, day: int) -> int:
         adv = self.advisories[exp["advisory_id"]]
@@ -73,7 +84,8 @@ class State:
     def open_exposure(self, dep_id: str, adv_id: str, day: int) -> None:
         adv = self.advisories[adv_id]
         self.exposures[(dep_id, adv_id)] = {
-            "deployment_id": dep_id, "advisory_id": adv_id, "package": adv["package"],
+            "deployment_id": dep_id, "advisory_id": adv_id, "ecosystem": adv["ecosystem"],
+            "package": adv["package"], "pk": adv["pk"],
             "opened_day": day, "fix_by": day + fix_by_offset(adv["severity"]),
         }
 
@@ -85,10 +97,10 @@ class State:
     def exposure_view(self, exp: dict) -> dict:
         dep = self.deployments[exp["deployment_id"]]
         adv = self.advisories[exp["advisory_id"]]
-        from .models import fmt_version
         return {
             "deployment_id": exp["deployment_id"], "advisory_id": exp["advisory_id"],
-            "package": exp["package"], "version": fmt_version(dep["packages"][exp["package"]]),
+            "ecosystem": exp["ecosystem"], "package": exp["package"],
+            "version": dep["package_text"][exp["pk"]],
             "opened_day": exp["opened_day"], "fix_by": exp["fix_by"],
             "exploited": adv["exploited_day"] is not None,
             "overdue": self.max_day > exp["fix_by"],
