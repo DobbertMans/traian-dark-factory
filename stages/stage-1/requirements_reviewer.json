@@ -1,0 +1,296 @@
+{
+  "stage": "stage-1",
+  "track": "exposure",
+  "author": "reviewer",
+  "base_commit": "fb24518a946663877948dbff6a569137bf102a8e",
+  "requirements": [
+    {
+      "id": "R-001",
+      "section": "§1",
+      "category": "scope",
+      "priority": "must",
+      "summary": "HTTP API only and clean-room implementation",
+      "details": "Stage 1 requires only the HTTP API (no browser UI). Source code, API documentation, and schemas from existing products in this domain must not be used. Teams and deployments exist only as configured via reset/import before being referenced.",
+      "verification": "Code review of stage-1/ modules and API surface inspection."
+    },
+    {
+      "id": "R-002",
+      "section": "§1",
+      "category": "invariant",
+      "priority": "must",
+      "summary": "Invariant 1: Scan authority over running packages",
+      "details": "What a deployment runs is strictly what its latest accepted scan reported (empty list before first scan). Nothing else (plans, releases, advisories, exploited flags, deployment changes, or refused requests) alters what a deployment runs. Applies across concurrent requests and retries.",
+      "verification": "Verify GET /deployments/{id} packages unchanged after POST /plans, POST /releases, POST /advisories, POST /deployments/{id}/changes, and failed scans."
+    },
+    {
+      "id": "R-003",
+      "section": "§1",
+      "category": "invariant",
+      "priority": "must",
+      "summary": "Invariant 2: Exact exposure biconditional",
+      "details": "A deployment is exposed to an advisory if and only if it currently runs the advisory's package at a version inside at least one of the advisory's ranges. Applies across scans, advisory publications, concurrent requests, and retries.",
+      "verification": "Cross-check GET /exposures and GET /summary against all deployments' latest scans and all advisories' ranges after every mutation."
+    },
+    {
+      "id": "R-004",
+      "section": "§1",
+      "category": "invariant",
+      "priority": "must",
+      "summary": "Invariant 3: Plan upgrade admissibility constraints",
+      "details": "A plan for day d with capacity slots may upgrade ONLY: (a) deployments whose windows include d (d mod 7 in deployment.windows), (b) packages the deployment currently runs, (c) to an already-released version strictly newer than the version the deployment currently runs, (d) at most slots total upgrades, and (e) at most one upgrade per (deployment_id, package).",
+      "verification": "Validate every upgrade in POST /plans responses against deployment windows, currently scanned packages, released versions, version ordering, slots cap, and (deployment_id, package) uniqueness."
+    },
+    {
+      "id": "R-005",
+      "section": "§1",
+      "category": "invariant",
+      "priority": "must",
+      "summary": "Invariant 4: Plan maximality when fewer than slots upgrades are scheduled",
+      "details": "A plan may contain fewer than slots upgrades ONLY when no additional upgrade allowed by §1 rule 3 would close at least one currently open exposure.",
+      "verification": "Whenever len(plan.upgrades) < slots, exhaustively verify no remaining eligible (deployment_id, package, released_version) allowed by rule 3 closes any open exposure."
+    },
+    {
+      "id": "R-006",
+      "section": "§1",
+      "category": "invariant",
+      "priority": "must",
+      "summary": "Invariant 5: Immutable fix_by once an exposure opens",
+      "details": "An exposure's fix_by day is computed when the exposure opens and NEVER changes while that exposure remains open—not on deployment changes (criticality/windows), not on advisory exploitation, and not on a subsequent scan that changes the package version to another version still inside the same advisory's ranges.",
+      "verification": "Verify fix_by stays constant across deployment changes, exploited flagging, and in-range version updates; verify closing and re-opening creates a new exposure with new opened_day and fix_by."
+    },
+    {
+      "id": "R-007",
+      "section": "§1",
+      "category": "invariant",
+      "priority": "must",
+      "summary": "Exact integer arithmetic for days, weights, and risk",
+      "details": "Days are integers and all arithmetic (fix_by, weight, risk, quarter loss, comparisons) must be exact integer arithmetic with no floating-point precision loss.",
+      "verification": "Inspect calculation paths and test large exact integer sums in GET /summary."
+    },
+    {
+      "id": "R-008",
+      "section": "§2",
+      "category": "delivery",
+      "priority": "must",
+      "summary": "Deliverable Dockerfile, RUN.md, PORT env handling, and offline runtime",
+      "details": "Deliver stage-1/Dockerfile and stage-1/RUN.md with a command that builds and starts the service without manual setup. Image starts with -e PORT=<port> (default 8080) and listens on 0.0.0.0:$PORT. Zero outbound network access at runtime (build-time only). No .git directories, symlinks, submodules, or credentials in stage-1/.",
+      "verification": "Isolated Docker build/run check via check_stage.py --mode isolated with --network none runtime semantics and repo hygiene scan."
+    },
+    {
+      "id": "R-009",
+      "section": "§2",
+      "category": "delivery",
+      "priority": "must",
+      "summary": "Resource limits, startup SLA, concurrency, and latency budgets",
+      "details": "Within 2 vCPU / 3 GiB RAM: ready (GET /health -> 200) within 60 s; support up to 50 concurrent in-flight requests without errors or state corruption; scale to 20 teams, 300 deployments, 100 packages, 3,000 releases, 600 advisories, 30 packages/deployment, and 180 days; per-request latency <= 1 s (<= 10 s for POST /_test/reset and POST /_test/import).",
+      "verification": "Run crash_parallel_probe.py parallel (up to 50 concurrency), benchmark suite at full scale, and isolated harness timing."
+    },
+    {
+      "id": "R-010",
+      "section": "§2",
+      "category": "persistence",
+      "priority": "must",
+      "summary": "Crash-safe state persistence across abrupt container restarts",
+      "details": "State stored on disk survives container restart including abrupt termination (SIGKILL / no graceful shutdown). Every HTTP response already sent by the service must remain true after restart, including highest accepted day, tokens and token history, releases, advisories, scans, changes, exposures, plans, and idempotency keys/responses.",
+      "verification": "Run crash_parallel_probe.py restart with abrupt kill and verify state and idempotency replay before vs after restart."
+    },
+    {
+      "id": "R-011",
+      "section": "§3",
+      "category": "data_types",
+      "priority": "must",
+      "summary": "Day monotonicity, request-driven clock, and window membership",
+      "details": "Every state-changing request carries integer day >= 0 (never booleans, floats, strings, or negatives). Service never uses wall-clock time. A request with day < highest_accepted_day is refused with 409 stale_time and changes nothing. highest_accepted_day increases ONLY on 200 or 201 responses (never on 4xx refusals). Day d is in a deployment's windows iff (d mod 7) is in deployment.windows.",
+      "verification": "Test day=0, rising days, lower day returning 409 stale_time, refusal not raising highest_accepted_day, boolean/negative/float day returning 422, and d mod 7 window checks."
+    },
+    {
+      "id": "R-012",
+      "section": "§3",
+      "category": "data_types",
+      "priority": "must",
+      "summary": "Version grammar and numeric component comparison",
+      "details": "A version must match MAJOR.MINOR.PATCH: three non-negative integers of 1 to 9 digits each, separated by dots, no leading zeros (0 itself allowed), and nothing else (regex ^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$). Any invalid version returns 422 validation_failed. Versions compare numerically component-by-component (e.g., 1.10.0 > 1.9.0).",
+      "verification": "Test boundary versions (0.0.0, 999999999.999999999.999999999), invalid forms (01.0.0, 1.0, 1.0.0.0, 1000000000.0.0, v1.0.0, 1.0.0-rc1, -1.0.0, spaces), and numeric ordering 1.10.0 > 1.9.0."
+    },
+    {
+      "id": "R-013",
+      "section": "§3",
+      "category": "data_types",
+      "priority": "must",
+      "summary": "Advisory version range format and half-open membership",
+      "details": "Each range is an exact object {introduced: <version or null>, fixed: <version or null>} with both keys required and no extra keys. When both are non-null, introduced must be strictly older than fixed (introduced >= fixed -> 422 validation_failed). Version v is inside the range iff (introduced is null or v >= introduced) and (fixed is null or v < fixed). Both null matches all versions.",
+      "verification": "Test [v, w) inclusive lower bound and exclusive upper bound, null lower bound, null upper bound, both null, introduced == fixed (422), introduced > fixed (422), missing/extra keys (422)."
+    },
+    {
+      "id": "R-014",
+      "section": "§3",
+      "category": "data_types",
+      "priority": "must",
+      "summary": "Package name and ID regexes and lexicographical ordering",
+      "details": "Package names must match ^[a-z0-9][a-z0-9-]{0,63}$ (uppercase, underscores, dots, leading hyphen, empty, or >64 chars -> 422). IDs (team_id, deployment_id, advisory_id) must match ^[A-Za-z0-9_.:-]{1,64}$ (empty, >64 chars, slash, or space -> 422). All name/ID sorting is character-by-character string comparison (ASCII/codepoint order).",
+      "verification": "Test boundary lengths (1 and 64 vs 0 and 65), illegal characters, and mixed-case lexicographical sorting."
+    },
+    {
+      "id": "R-015",
+      "section": "§4",
+      "category": "runtime_contract",
+      "priority": "must",
+      "summary": "Health endpoint and uniform error envelope with strict validation",
+      "details": "GET /health returns 200 without authentication once ready. Every error response uses JSON body {\"error\": {\"code\": \"<code>\", \"message\": \"<text>\"}} with the specified HTTP status code. Malformed JSON, missing required field, wrong JSON type (including boolean where integer expected), out-of-range value, or any unknown/extra field in the root body or any nested object returns 422 validation_failed. Unknown ID in path returns 404 not_found.",
+      "verification": "Verify error envelope schema across all 401/403/404/409/422 responses, extra fields at root and nested objects, malformed JSON, wrong Content-Type/types, and booleans for ints."
+    },
+    {
+      "id": "R-016",
+      "section": "§4",
+      "category": "runtime_contract",
+      "priority": "must",
+      "summary": "Strict 7-step request validation and failure precedence order",
+      "details": "Requests MUST be evaluated in exact order, returning the first failure: (1) Bearer token authentication (401 unauthenticated), (2) caller role permission (403 forbidden), (3) path IDs existence & team visibility (404 not_found), (4) request body, query params, and Idempotency-Key header validation (422 validation_failed), (5) repeated Idempotency-Key check (§12: replay stored response or 409 idempotency_key_reuse), (6) stale_time check (§3: 409 stale_time), (7) state/domain preconditions (404/409). Failures at steps 1-4 occur before step 5 and therefore do not record or replay idempotency entries; refusals at steps 6-7 occur after step 5 and are recorded for idempotency replay.",
+      "verification": "Test multi-fault requests pairing every adjacent pair of checks (e.g., bad token + bad role -> 401; wrong role + unknown path id -> 403; unknown path id + invalid body -> 404; invalid body + reused key -> 422; reused key + stale day -> replay or 409 idempotency_key_reuse; stale day + already_released -> 409 stale_time)."
+    },
+    {
+      "id": "R-017",
+      "section": "§4",
+      "category": "runtime_contract",
+      "priority": "must",
+      "summary": "POST /_test/reset contract, validation, and atomicity",
+      "details": "POST /_test/reset requires no auth and no Idempotency-Key. Replaces all state atomically and returns 204. Body: {teams: [{team_id, token}], deployments: [{deployment_id, team_id, criticality, windows}], feed_token, scanner_token, ops_token} with no extra fields on root or nested objects. team_id and deployment_id must match ID regex and be unique within their lists. All tokens (feed_token, scanner_token, ops_token, and every team's token) must be unique non-empty strings. criticality is integer 1..5. windows is a non-empty list of distinct integers 0..6. Every deployment's team_id must exist in teams. Invalid body returns 422 validation_failed and leaves prior state completely unchanged. After reset: highest_accepted_day=0, no releases, advisories, scans, exposures, plans, idempotency records, or prior token history.",
+      "verification": "Test valid reset, duplicate tokens across roles/teams (422), duplicate team_id/deployment_id (422), unknown deployment team_id (422), empty/duplicate/out-of-range windows (422), invalid criticality (422), extra fields (422), and confirm failed reset preserves existing state."
+    },
+    {
+      "id": "R-018",
+      "section": "§5",
+      "category": "auth",
+      "priority": "must",
+      "summary": "Bearer authentication, role-based access control, and cross-team 404 masking",
+      "details": "All endpoints except GET /health and /_test/* require Authorization: Bearer <token>. Missing, malformed, or unknown/revoked token returns 401 unauthenticated. Known token without permission for the route returns 403 forbidden. Role permissions: feed -> POST /releases, POST /advisories, POST /advisories/{id}/exploited; scanner -> POST /deployments/{id}/scans; team -> GET /deployments/{id} (own only), GET /exposures (own only); ops -> POST /plans, POST /deployments/{id}/changes, POST /tokens, GET /deployments/{id}, GET /exposures, GET /advisories/{id}, GET /summary. Accessing another team's deployment as a team returns 404 not_found, never 403.",
+      "verification": "Test full (endpoint x role) matrix including missing/bad auth header, revoked token, and team accessing another team's deployment via GET /deployments/{id} and GET /exposures?deployment_id=..."
+    },
+    {
+      "id": "R-019",
+      "section": "§5",
+      "category": "auth",
+      "priority": "must",
+      "summary": "POST /tokens token rotation semantics and history enforcement",
+      "details": "POST /tokens (ops only, requires Idempotency-Key): body carries day (int >= 0), token (non-empty string), and EXACTLY ONE of role (must be \"feed\" or \"scanner\") or team_id (valid ID). Missing both, providing both, role=\"ops\" or other value, empty token, or extra fields -> 422 validation_failed. Unknown team_id -> 404 not_found. If token is currently held OR was ever previously held by any caller since the last reset (including ops, feed, scanner, or any team) -> 409 token_taken. On success returns 200 with {\"token\": {\"team_id\": <id>, \"day\": <day>}} or {\"token\": {\"role\": <role>, \"day\": <day>}} (never echoing the token). Old token immediately becomes 401 unauthenticated; new token acts as that caller and preserves caller's idempotency keys. Raises highest_accepted_day.",
+      "verification": "Test rotating feed, scanner, and team tokens; verify old token returns 401, new token works and retains idempotency history, reusing any current or retired token returns 409 token_taken, role='ops' returns 422, response omits token."
+    },
+    {
+      "id": "R-020",
+      "section": "§6",
+      "category": "releases",
+      "priority": "must",
+      "summary": "POST /releases publication and uniqueness",
+      "details": "POST /releases (feed only, requires Idempotency-Key): body {package, version, day}. Validates package regex, version grammar, day >= 0, no extra fields. A package exists once it has at least one release. Releasing an already-released (package, version) pair returns 409 already_released. Accepted returns 201 with {\"release\": {\"package\": ..., \"version\": ..., \"day\": ...}} and advances highest_accepted_day. Older versions may be released on later days without restriction.",
+      "verification": "Test releasing versions (including out-of-order/backport versions), duplicate release -> 409 already_released, and idempotent retry returning 201."
+    },
+    {
+      "id": "R-021",
+      "section": "§7",
+      "category": "advisories",
+      "priority": "must",
+      "summary": "POST /advisories publication, validation, and immediate exposure opening",
+      "details": "POST /advisories (feed only, requires Idempotency-Key): body {advisory_id, package, ranges, severity, likelihood, day}. ranges has 1..10 valid range objects (0 or >10 -> 422). severity is integer 0..100; likelihood is integer 0..1000; day >= 0; no extra fields. Package need not have any release yet. Existing advisory_id returns 409 already_exists. On success returns 201 with {\"advisory\": {\"advisory_id\", \"package\", \"ranges\", \"severity\", \"likelihood\", \"published_day\": day, \"exploited_day\": null}}, advances highest_accepted_day, and opens exposures (opened_day=day) for all deployments currently running package at a version inside any range.",
+      "verification": "Test advisory for unreleased package, 0 and 11 ranges (422), severity/likelihood boundaries (0/100/1000 vs -1/101/1001), duplicate advisory_id (409), and immediate exposure creation for matching deployments."
+    },
+    {
+      "id": "R-022",
+      "section": "§7",
+      "category": "advisories",
+      "priority": "must",
+      "summary": "POST /advisories/{advisory_id}/exploited and GET /advisories/{advisory_id}",
+      "details": "POST /advisories/{advisory_id}/exploited (feed only, requires Idempotency-Key): unknown advisory_id -> 404 not_found (checked before body); body {day} (int >= 0, no extra fields). If already flagged (exploited_day != null) -> 409 already_exploited. On success sets exploited_day=day, returns 200 with {\"advisory\": {..., \"exploited_day\": day}}, advances highest_accepted_day, and flips exploited=true (and 10x weight) on open exposures without changing fix_by. GET /advisories/{advisory_id} (ops only) returns 200 {\"advisory\": {...}} or 404 not_found.",
+      "verification": "Test flagging unknown advisory (404), double flagging (409 already_exploited), weight 10x update, fix_by immutability, and ops-only GET /advisories/{id}."
+    },
+    {
+      "id": "R-023",
+      "section": "§8",
+      "category": "deployments_scans",
+      "priority": "must",
+      "summary": "POST /deployments/{deployment_id}/scans state replacement and exposure reconciliation",
+      "details": "POST /deployments/{deployment_id}/scans (scanner only, requires Idempotency-Key): unknown deployment_id -> 404 not_found. Body {day, packages: [{package, version}]}. Empty packages list is valid (deployment runs nothing). Duplicate package name in packages -> 422 validation_failed. Any (package, version) not released -> 409 unknown_release (atomically changing nothing). On success replaces the deployment's entire running package set, sets last_scan_day=day, reconciles exposures (closes exposures no longer matching, keeps already-open matching exposures with original opened_day/fix_by and updated version, opens new exposures with opened_day=day for newly matching advisories), advances highest_accepted_day, and returns 200 {\"deployment\": {...}} with packages sorted by package name.",
+      "verification": "Test empty scan, duplicate package (422), unreleased package/version (409, no partial update), exposure open/keep/close/reopen transitions, and sorted packages in response."
+    },
+    {
+      "id": "R-024",
+      "section": "§8",
+      "category": "deployments_scans",
+      "priority": "must",
+      "summary": "GET /deployments/{deployment_id} read contract",
+      "details": "GET /deployments/{deployment_id} (ops or owning team): returns 200 {\"deployment\": {\"deployment_id\", \"team_id\", \"criticality\", \"windows\", \"packages\", \"last_scan_day\"}}. packages is sorted lexicographically by package name. last_scan_day is null prior to first scan. Unknown deployment_id or another team's deployment (for team caller) returns 404 not_found.",
+      "verification": "Test before/after first scan, package lexicographical ordering, ops access, own team access, and cross-team 404."
+    },
+    {
+      "id": "R-025",
+      "section": "§8",
+      "category": "deployments_scans",
+      "priority": "must",
+      "summary": "POST /deployments/{deployment_id}/changes partial update semantics",
+      "details": "POST /deployments/{deployment_id}/changes (ops only, requires Idempotency-Key): unknown deployment_id -> 404 not_found. Body carries day (int >= 0) and at least one of criticality (int 1..5) and/or windows (non-empty list of distinct ints 0..6); neither provided, null values, or extra fields -> 422 validation_failed. Updates deployment record, subsequent weights/summary, and subsequent plans from change day onward. Does NOT alter fix_by of open exposures or running packages/last_scan_day. Returns 200 {\"deployment\": {...}} and advances highest_accepted_day.",
+      "verification": "Test criticality-only, windows-only, and both changes; verify neither -> 422; verify immediate effect on GET /deployments/{id}, GET /summary risk, and subsequent POST /plans windows, while open exposures retain fix_by."
+    },
+    {
+      "id": "R-026",
+      "section": "§9",
+      "category": "exposures",
+      "priority": "must",
+      "summary": "Exposure lifecycle, SLA fix_by tiers, exploited, and overdue calculation",
+      "details": "Each open exposure object contains {deployment_id, advisory_id, package, version, opened_day, fix_by, exploited, overdue}. version is the deployment's current version of package. fix_by = opened_day + 7 (severity >= 90), + 30 (70..89), + 90 (40..69), + 180 (0..39). exploited is true iff advisory.exploited_day is not null. overdue is true iff highest_accepted_day > fix_by (strictly greater: day == fix_by is NOT overdue). Closing an exposure and later becoming exposed to the same advisory again opens a new exposure with new opened_day and fix_by.",
+      "verification": "Test exact boundary severities (0, 39, 40, 69, 70, 89, 90, 100), day == fix_by (overdue=false) vs day == fix_by + 1 (overdue=true), in-range version change keeping opened_day/fix_by, and close-then-reopen resetting opened_day/fix_by."
+    },
+    {
+      "id": "R-027",
+      "section": "§9",
+      "category": "exposures",
+      "priority": "must",
+      "summary": "GET /exposures filtering, sorting, team scoping, and cursor pagination",
+      "details": "GET /exposures (ops or team) returns 200 {\"exposures\": [...], \"has_more\": bool} of open exposures sorted lexicographically by (deployment_id, advisory_id). Team sees only its own deployments' exposures; ops sees all. Optional query params: deployment_id (filters to that deployment; unknown or another team's to a team -> 404 not_found), limit (integer 1..500, default 100; outside range or non-int -> 422 validation_failed), after (<deployment_id>/<advisory_id> where both parts match ID regex separated by single '/'; malformed -> 422 validation_failed; returns exposures strictly sorting after (after_dep, after_adv)). has_more is true iff additional matching exposures exist beyond the returned page.",
+      "verification": "Test default limit=100, limit=1 and limit=500 vs 0/501/abc (422), cursor pagination across multiple pages with exact has_more, malformed after (no slash, two slashes, invalid chars -> 422), team scoping, and unknown/other-team deployment_id (404)."
+    },
+    {
+      "id": "R-028",
+      "section": "§10",
+      "category": "plans",
+      "priority": "must",
+      "summary": "POST /plans contract, slot bounds, one-plan-per-day, and non-mutation of scans",
+      "details": "POST /plans (ops only, requires Idempotency-Key): body {day, slots} with day int >= 0, slots int 0..1000, no extra fields. Requesting a second plan for a day that already has a plan (with a different Idempotency-Key) returns 409 already_planned. Returns 201 {\"plan\": {\"day\": day, \"slots\": slots, \"upgrades\": [{\"deployment_id\", \"package\", \"version\"}, ...]}}. An upgrade closes an exposure iff none of the advisory's ranges contain the target version. Creating a plan satisfies §1 rules 3 and 4, changes nothing a deployment runs, and advances highest_accepted_day.",
+      "verification": "Test slots=0 (empty upgrades), slots=1000, slots=-1/1001 (422), duplicate plan on same day (409 already_planned), idempotent retry returning identical plan, and confirm deployment packages unchanged."
+    },
+    {
+      "id": "R-029",
+      "section": "§11",
+      "category": "risk_summary",
+      "priority": "must",
+      "summary": "Exposure weight formula and GET /summary fleet metrics",
+      "details": "Weight of an open exposure on day d is exact integer: criticality * severity * (10 if advisory.exploited_day is not None and advisory.exploited_day <= d else 1) * (5 if d > fix_by else 1), using deployment's criticality on day d. GET /summary (ops only) evaluates as of highest_accepted_day and returns 200 {\"day\": d, \"open_exposures\": count, \"overdue\": overdue_count, \"exploited_open\": exploited_count, \"risk\": sum_of_weights}.",
+      "verification": "Test empty fleet (day=0, all zeros), single and multi-exposure risk with all 4 combinations of exploited x overdue multipliers (1x, 5x, 10x, 50x), criticality changes, and day advancing past fix_by."
+    },
+    {
+      "id": "R-030",
+      "section": "§12",
+      "category": "idempotency",
+      "priority": "must",
+      "summary": "Idempotency-Key requirement, caller scoping, replay, reuse conflict, and durability",
+      "details": "Endpoints POST /releases, POST /advisories, POST /advisories/{id}/exploited, POST /deployments/{id}/scans, POST /deployments/{id}/changes, POST /tokens, and POST /plans require header Idempotency-Key of length 1..200 characters (missing, empty, or >200 -> 422 validation_failed). Keys are scoped per caller identity (feed, scanner, ops, team:<id>), NOT per token string, so keys persist across token rotation and do not collide across distinct callers. Repeating (caller, key) with same path and canonical request body replays exact original status and body (including refusals such as 409/404 from steps 6-7) without re-executing mutations, and is checked BEFORE stale_time so late retries still replay. Same (caller, key) with different body or different path returns 409 idempotency_key_reuse without altering state or the stored original entry. Idempotency records survive container restarts and export/import.",
+      "verification": "Test missing/empty/201-char keys (422), 1-char and 200-char keys, replay of 200/201 and 409 refusals, replay after highest_accepted_day rises, replay after token rotation, replay after container kill/restart, different body/path -> 409 idempotency_key_reuse, and concurrent duplicate requests executing once."
+    },
+    {
+      "id": "R-031",
+      "section": "§13",
+      "category": "state_transfer",
+      "priority": "must",
+      "summary": "GET /_test/export and POST /_test/import full-fidelity state transfer",
+      "details": "GET /_test/export (no auth) returns 200 JSON capturing complete service state: teams, deployments (criticality, windows, packages, last_scan_day), current and historical tokens, releases, advisories (including exploited_day), exposures (including opened_day and fix_by), plans (including planned days), highest_accepted_day, and completed idempotency records (§12). POST /_test/import (no auth, no Idempotency-Key) restores state atomically and durably, returning 204; imported instance behaves identically to exporting instance (including token_taken, already_planned, stale_time, fix_by, idempotency replay/reuse, and restart persistence). Importing malformed JSON or any document not produced by the service returns 422 validation_failed and leaves current state completely unchanged.",
+      "verification": "Export complex state after mutations/rotations/refusals, reset, import, verify GETs, idempotency replays, token_taken, already_planned, stale_time, and restart persistence; test foreign/corrupted/truncated JSON imports return 422 without altering live state."
+    },
+    {
+      "id": "R-032",
+      "section": "§14",
+      "category": "planning_policy",
+      "priority": "should",
+      "summary": "Optimization objective: lower quarter loss than §14 starting policy with zero violations",
+      "details": "Quarter loss is the sum over all days of weights of open exposures holding once that day's plan has been carried out. The §14 greedy single-exposure weight policy is a baseline starting point. The service's planner should achieve strictly lower quarter loss than the §14 baseline on world_1 and held-out workloads while strictly obeying §1 rules 3 and 4, §10 constraints, exact integer arithmetic, and per-request latency << 1 s.",
+      "verification": "Reproduce stage-1/bench/results.json on world_1 and held workloads; verify zero rule 3/4 violations, lower total loss than §14 baseline, and p99 latency well under 1 s."
+    }
+  ]
+}
