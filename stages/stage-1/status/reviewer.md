@@ -2,12 +2,13 @@
 
 - **Stage:** stage-1 (Track: exposure)
 - **Branch:** `seat/reviewer`
-- **Base Commit:** `3c3188960734af5d1cef0c29b69e0c64bbf0528f` (merged via `--no-ff` at `d02e8b69d50921391a25cdf822b2b840f07f671b`)
+- **Synced `origin/main`:** `3ab6f88` (includes `requirements.json` and `seat/tester`)
 - **Done:**
   - Independently extracted 32 Stage 1 requirements (`R-001`–`R-032`) into `stages/stage-1/requirements_reviewer.json` (`8c375da2db7f1ece076ba1f2299f86f679276249`).
-  - Phase 1 review of `seat/builder-core` @ `b4fadfc34cfc23a61699ae80ef0cbe7b063bda39`: `REJECT` (`c61a1a3d37d2bd0728781fbd844f85442c6dd6b2`) — missing `req_id` check in `validate_tokens`.
-  - Phase 1 review of `seat/tester` @ `0b898ed43008f5fc543a7108f2a012392afc37c7`: `BRANCH_ACCEPT` — pure black-box suite (`stage-1/tests_blackbox/`), `py_compile` clean, strict ownership/hygiene, full 57-clause coverage compatible with any valid planner.
+  - Phase 1 review of `seat/builder-core` @ `b4fadfc34cfc23a61699ae80ef0cbe7b063bda39`: `REJECT` (`c61a1a3d37d2bd0728781fbd844f85442c6dd6b2`).
+  - Phase 1 review of `seat/tester` @ `0b898ed43008f5fc543a7108f2a012392afc37c7`: `BRANCH_ACCEPT` (`2bae8bc4ca9a925961c4cbb37091f309130cfb8b`).
+  - Phase 1 re-review of `seat/builder-core` @ `a8b90160190abc429acc1e216dcd42d5da87f467` (and clean `origin/main` merge tip `aa740cd3482bfa5f5a6bf54426cdfdb081ac2bc7`): `BRANCH_ACCEPT` — blocking `validate_tokens` `req_id` fix and uncapped `day` verified.
 - **In Progress:**
-  - Awaiting updated `seat/builder-core` handoff for re-review, then `seat/builder-ui` and `seat/optimizer` handoffs.
+  - Awaiting `@luca.tilea2206/lead` merge of bootstrap into `main`, then Phase 1 reviews of `seat/builder-ui` and `seat/optimizer`.
 - **Next Step:**
-  - Re-review `seat/builder-core` fix commit, then review `seat/builder-ui` and `seat/optimizer`, followed by full Phase 2 integrated verification on `main`.
+  - Review `seat/builder-ui` (`queries.py` + `tests_queries/`) and `seat/optimizer` (`planner.py` + `bench/results.json`), then run full Phase 2 integrated verification (`check_stage.py --mode isolated`, `tests_blackbox/`, `crash_parallel_probe.py`) on `main`.
