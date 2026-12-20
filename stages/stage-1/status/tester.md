@@ -3,12 +3,12 @@
 - **Stage:** stage-1 (Track: exposure)
 - **Branch:** `seat/tester`
 - **Base Commit:** `fb24518a946663877948dbff6a569137bf102a8e`
-- **Phase:** Requirement Extraction (Waiting on Spec Parts 2/5–5/5)
+- **Phase:** Independent Requirements Submitted; Preparing Black-Box Test Suite
 - **Done:**
   - Created `seat/tester` from `origin/main` (`fb24518a946663877948dbff6a569137bf102a8e`).
-  - Received Stage 1 Kickoff Part 1/5 (module split, shared interface contracts, stack summary).
-- **In Progress / Blocked:**
-  - Waiting for `@luca.tilea2206/lead` to deliver Stage 1 Kickoff Parts 2/5–5/5 (full specification text) with `@adelinabedelici/tester` mentioned in each part.
+  - Extracted 25 independent requirements from Stage 1 specification (§§ 1–14) into `stages/stage-1/requirements_tester.json`, covering invariants (§ 1), delivery/resource/offline/crash-safety (§ 2), days/versions/ranges/names (§ 3), error envelope/strict schema/check precedence/reset (§ 4), caller auth & token rotation (§ 5), releases (§ 6), advisories & exploitation (§ 7), deployment scans/reads/changes (§ 8), exposure lifecycle/fix_by/overdue/pagination (§ 9), planning constraints (§ 10), risk weights & summary (§ 11), caller-scoped idempotency & retries (§ 12), and export/import state transfer (§ 13).
+- **In Progress:**
+  - Awaiting `@luca.tilea2206/lead` merge of `requirements_tester.json` + `requirements_reviewer.json` into `stages/stage-1/requirements.json` and bootstrap merge on `main`.
 - **Next Step:**
-  - Independently extract all Stage 1 requirements into `stages/stage-1/requirements_tester.json`, commit, push, and hand off to `@luca.tilea2206/lead`.
-- **Test Coverage:** None yet (`requirements_tester.json` and `stage-1/tests_blackbox/` pending Stage 1 specification Parts 2/5–5/5).
+  - Author `stage-1/tests_blackbox/` targeting `--base-url` (clause coverage, property/metamorphic checks, `crash_parallel_probe.py` concurrency and restart persistence checks).
+- **Test Coverage:** `stages/stage-1/requirements_tester.json` (25 requirements); `stage-1/tests_blackbox/` not yet written.
