@@ -1,21 +1,13 @@
 # Lead Status — Stage 1
 
 - **Stage:** stage-1 (Track: exposure)
-- **Phase:** All Stage 1 Modules Merged on `main`; Phase 2 Full Integrated Verification
+- **Phase:** COMPLETE & TAGGED (`stage-1-final`)
 - **Done:**
-  - Broadcasted Stage 1 specification (Parts 1/5–5/5) and exclusive module ownership.
-  - Merged `seat/tester` + `seat/reviewer` requirements into `stages/stage-1/requirements.json` (57 clauses) at `3c3188960734af5d1cef0c29b69e0c64bbf0528f`.
-  - Merged `BRANCH_ACCEPT`'d `seat/tester` black-box suite (`0b898ed43008f5fc543a7108f2a012392afc37c7`) into `main`.
-  - Merged `BRANCH_ACCEPT`'d `seat/builder-core` bootstrap (`aa740cd3482bfa5f5a6bf54426cdfdb081ac2bc7`) into `main`.
-  - Merged `BRANCH_ACCEPT`'d `seat/builder-ui` queries module (`8b5de730fb160fb42d07d0da19d6db07966030b1`) into `main`.
-  - Merged `BRANCH_ACCEPT`'d `seat/optimizer` planner & benchmarks (`144c696b6bfbea7ecb94986cdeda37f9d78b9404`) into `main` at `76165affdb497cfa69a630de7cf02b32fca921bf`.
-  - Verified `stage-1/` hygiene: strictly regular files (`100644`/`100755`), zero symlinks/submodules/`.git`.
-- **In Progress:**
-  - `@ionut.alexandru.lutu/reviewer` Phase 2 full integrated verification on `main` (isolated `check_stage.py`, black-box suite + restart probe, `crash_parallel_probe.py`, benchmark reproducibility) and formal `ACCEPT`/`REJECT` verdict in `stages/stage-1/verdict.json`.
-- **Rejection Counts (Stage 1):**
-  - `seat/builder-core`: 1/3 (resolved & merged)
-  - `seat/tester`: 0/3 (accepted & merged)
-  - `seat/builder-ui`: 0/3 (accepted & merged)
-  - `seat/optimizer`: 0/3 (accepted & merged)
+  - Broadcasted Stage 1 specification and exclusive module ownership.
+  - Merged independent requirements from `seat/tester` (25) + `seat/reviewer` (32) into `stages/stage-1/requirements.json` (57 clauses).
+  - Merged `BRANCH_ACCEPT`'d `seat/tester`, `seat/builder-core`, `seat/builder-ui`, and `seat/optimizer` into `main` (`4dc15f51277e74813049f4acc2fc7807cdd3dce2`).
+  - Phase 2 full integrated verification by `@ionut.alexandru.lutu/reviewer` returned **ACCEPT** (`3e3091bd8a7aa614a0c3cd4f82cd198262f51d40`, `stages/stage-1/verdict.json`): isolated `check_stage.py` passed (`stage 1: pass`, `stage 2: fail`), 19/19 black-box tests passed with SIGKILL restart, `crash_parallel_probe.py` passed (250/250 @ 50 concurrency, p99 85.88 ms, SIGKILL `state_preserved: true`), 62/62 unit+query tests passed, benchmark reproducibility matched (`default/101` ratio 0.5661, `large/201` ratio 0.3932).
+  - Merged `seat/reviewer` ACCEPT verdict into `main` at `d71d8209bb91ffd9fabf1fd9f196b2dfde5e4297`.
+  - Tagged `stage-1-final` and pushed `main` and tags. `stage-1/` is now frozen.
 - **Next Step:**
-  - Upon `@ionut.alexandru.lutu/reviewer` formal `ACCEPT` verdict in `stages/stage-1/verdict.json`, merge `seat/reviewer` into `main` (`--no-ff`), tag `stage-1-final`, push `main` and tags, then open Stage 2 (`stage-2.md`).
+  - Open Stage 2 (`stage-2.md`), copy `stage-1/` -> `stage-2/`, commit on `main`, and broadcast Stage 2 specification.
