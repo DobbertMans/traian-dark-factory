@@ -1,28 +1,21 @@
 {
   "stage": "stage-2",
   "phase": "phase-1-branch-review",
-  "reviewed_branch": "seat/optimizer",
-  "reviewed_commit": "1ef8c94adf74d0fb43c0791f30c324519a6d6a83",
-  "decision": "REJECT",
+  "reviewed_branch": "seat/tester",
+  "reviewed_commit": "a160b60e38b445647b59c1f2b43d416365ed0f62",
+  "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --stat 8892d0adf96ddc17a6b421c7127e54089babcbcc..1ef8c94adf74d0fb43c0791f30c324519a6d6a83 && python3 -m py_compile stage-2/app/planner.py stage-2/bench/*.py && python3 -m json.tool stage-2/bench/results.json > /dev/null",
+      "command": "git diff --stat 2ea2b76531f8151aec334ec039eba377bec4e64c..a160b60e38b445647b59c1f2b43d416365ed0f62 && git diff 1d3ea54f1758759eefed6a896c7fbe3f3d6fc29a..a160b60e38b445647b59c1f2b43d416365ed0f62 -- stage-2/tests_blackbox",
       "exit_code": 0,
-      "output": "OPT_COMPILE_AND_JSON_OK: 10 files changed (stage-2/app/planner.py, 8 files in stage-2/bench/, stages/stage-2/status/optimizer.md); stage-1/ untouched; regular file modes; pure stdlib read-only planner."
+      "output": "9 files changed (only stage-2/tests_blackbox/ and stages/stage-2/status/tester.md; stage-1/ and stage-2/app/ untouched). Verified all 3 blocking issues fixed cleanly: crane order '1.0~~' < '1.0~' < '1.0~rc1', post-login visibility & set-based 5-option check for exposures-ecosystem/dashboard-refresh, and removal of contradictory input-edit-before-refresh check."
     },
     {
-      "command": "Adversarial Rule 4 slot-sharing reproducer against stage-2/app/planner.py build_plan(s, day=0, slots=2) with d1/d2 heron libz (net-negative gain to 2.0) and d3 plain libp (net-negative gain to 2.0.0)",
-      "exit_code": 1,
-      "output": "RULE 4 VIOLATION: build_plan returned [{'deployment_id':'d1','ecosystem':'heron','package':'libz','version':'2.0'}, {'deployment_id':'d2','ecosystem':'heron','package':'libz','version':'2.0'}] — actual_slots=1 < requested slots=2 while d3 plain libp remained closable."
+      "command": "python3 -m py_compile stage-2/tests_blackbox/*.py && pytest --collect-only -q stage-2/tests_blackbox && grep -rnE '^\\s*(from|import)\\s+app\\b' stage-2/tests_blackbox",
+      "exit_code": 0,
+      "output": "35 tests collected in 0.27s; py_compile OK; NO_APP_IMPORTS_OK."
     }
   ],
-  "ui_check": "not_applicable (planner branch review)",
-  "issues": [
-    {
-      "severity": "blocking",
-      "file": "stage-2/app/planner.py",
-      "lines": "210-237",
-      "description": "§1 Rule 4 violation in the Phase 2 fallback loop: cost is incremented unconditionally (cost += 1) for every entry chosen from singles, without tracking already-opened non-plain shared slot keys (pkg, vkey). When two upgrades of the same non-plain (pkg, vkey) are picked (either Phase 1 + Phase 2 or two Phase 2 iterations), they consume only 1 actual slot together, yet cost increments twice and hits slots early, omitting remaining closable exposures while actual_slots < slots. Fix: maintain shared_slots = set() for non-plain (pkg, vkey) opened in Phase 1 and Phase 2, and increment cost += 1 in Phase 2 only when pkg[0] == 'plain' or (pkg, cands[i][0]) not in shared_slots (adding it to shared_slots). Re-verify bench/results.json if needed and push."
-    }
-  ]
+  "ui_check": "not_applicable (black-box test suite branch review)",
+  "issues": []
 }
