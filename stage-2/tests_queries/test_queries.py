@@ -19,8 +19,8 @@ def test_deployment_before_first_scan(api):
 def test_deployment_packages_in_package_order(world):
     world.scan("d1", [("libz", "1.0.0"), ("libq", "1.0.0")], 4)
     dep = world.get("/deployments/d1").json()["deployment"]
-    assert dep["packages"] == [{"package": "libq", "version": "1.0.0"},
-                               {"package": "libz", "version": "1.0.0"}]
+    assert dep["packages"] == [{"ecosystem": "plain", "package": "libq", "version": "1.0.0"},
+                               {"ecosystem": "plain", "package": "libz", "version": "1.0.0"}]
     assert dep["last_scan_day"] == 4
 
 
@@ -54,7 +54,7 @@ def test_deployment_reflects_change(world):
 # ---------------- GET /advisories/{id} ----------------
 def test_advisory_shape_and_exploited(world):
     adv = world.get("/advisories/A1").json()["advisory"]
-    assert adv == {"advisory_id": "A1", "package": "libz",
+    assert adv == {"advisory_id": "A1", "ecosystem": "plain", "package": "libz",
                    "ranges": [{"introduced": "1.0.0", "fixed": "1.2.0"}],
                    "severity": 95, "likelihood": 100, "published_day": 1, "exploited_day": None}
     world.ok("/advisories/A1/exploited", "feed", {"day": 9})
@@ -85,7 +85,7 @@ def test_exposures_order_and_shape(world):
     assert keys_of(r) == KEYS
     assert r.json()["has_more"] is False
     first = r.json()["exposures"][0]
-    assert first == {"deployment_id": "d1", "advisory_id": "A1", "package": "libz", "version": "1.0.0",
+    assert first == {"deployment_id": "d1", "advisory_id": "A1", "ecosystem": "plain", "package": "libz", "version": "1.0.0",
                      "opened_day": 2, "fix_by": 9, "exploited": False, "overdue": False}
     by_key = dict(zip(keys_of(r), r.json()["exposures"]))
     assert by_key["d1/A2"]["fix_by"] == 32
