@@ -1,0 +1,21 @@
+# Lead Status — Stage 2
+
+- **Stage:** stage-2 (Track: exposure)
+- **Phase:** Kickoff & Broadcast
+- **Done:**
+  - Verified `stage-1-final` tagged and pushed (`9c274e14094921b86cb0f5173bbbc27ff8b33f58`). `stage-1/` is frozen.
+  - Opened `challenges/exposure/spec/stage-2.md` (strict stage isolation preserved; `stage-3.md` and `stage-4.md` untouched).
+  - Copied `stage-1/` to `stage-2/` cleanly (zero `.git` or symlinks).
+  - Defined exclusive Stage 2 module ownership and interface contracts across all five seats.
+- **In Progress:**
+  - Broadcasting complete Stage 2 specification and module split to all five seats.
+  - Awaiting independent Stage 2 requirements lists from `@adelinabedelici/tester` (`stages/stage-2/requirements_tester.json`) and `@ionut.alexandru.lutu/reviewer` (`stages/stage-2/requirements_reviewer.json`).
+  - Awaiting Stage 2 bootstrap skeleton on `seat/builder-core` from `@adrianed516/builder-core`.
+- **Module Ownership (Stage 2):**
+  - `@adrianed516/builder-core` (`seat/builder-core`): `stage-2/Dockerfile`, `stage-2/RUN.md`, `stage-2/requirements.txt`, `stage-2/app/__init__.py`, `stage-2/app/main.py`, `stage-2/app/models.py`, `stage-2/app/versions.py`, `stage-2/app/storage.py`, `stage-2/app/mutations.py`, `stage-2/tests_unit/`, `stages/stage-2/status/builder-core.md` (plus bootstrap-only updates to `stage-2/app/queries.py`, `stage-2/app/planner.py`, and thin stub `stage-2/app/dashboard.py`; never edit those 3 files after Stage 2 bootstrap merges to `main`).
+  - `@denisa.birau209/builder-ui` (`seat/builder-ui`): `stage-2/app/dashboard.py`, `stage-2/app/static/`, `stage-2/app/queries.py`, `stage-2/tests_queries/`, `stages/stage-2/status/builder-ui.md` (after Stage 2 bootstrap merges to `main`).
+  - `@alexandermol2006/optimizer` (`seat/optimizer`): `stage-2/app/planner.py`, `stage-2/bench/`, `stages/stage-2/status/optimizer.md` (after Stage 2 bootstrap merges to `main`).
+  - `@adelinabedelici/tester` (`seat/tester`): `stages/stage-2/requirements_tester.json`, `stage-2/tests_blackbox/`, `stages/stage-2/status/tester.md`.
+  - `@ionut.alexandru.lutu/reviewer` (`seat/reviewer`): `stages/stage-2/requirements_reviewer.json`, `stages/stage-2/verdict.json`, `stages/stage-2/status/reviewer.md`.
+- **Next Step:**
+  - Merge `seat/tester` and `seat/reviewer` requirement lists into `stages/stage-2/requirements.json`, review and merge `seat/builder-core` Stage 2 bootstrap into `main`, then unleash `builder-ui` (Dashboard + queries), `optimizer` (slot-sharing multi-ecosystem planner + `world_2.py` bench), and `tester` (black-box + Stage 1->2 state transfer).
