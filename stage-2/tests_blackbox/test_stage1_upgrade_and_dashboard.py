@@ -462,10 +462,22 @@ def test_dashboard_browser_ui_flow_and_viewports(client: ExposureClient, base_ur
                 overflow = page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 2")
                 assert not overflow, f"Horizontal overflow detected at {width}x{height}"
 
-                # 7. Switching back to bad/non-ops token clears/hides fleet completely
+                # 7. Switching back to bad/non-ops token via open or refresh clears/hides fleet completely
                 allow_auth_errors = True
                 page.get_by_test_id("dashboard-token").fill("tok-t1")
                 page.get_by_test_id("dashboard-open").click()
+                err_loc.wait_for(state="visible", timeout=3000)
+                assert page.locator('[data-testid^="summary-"]').evaluate_all("els => els.filter(e => e.offsetParent !== null).length") == 0
+                assert page.locator('[data-testid^="exposure-"]').evaluate_all("els => els.filter(e => e.offsetParent !== null).length") == 0
+
+                # Re-authenticate, then change token to invalid and click dashboard-refresh -> fleet hidden again
+                allow_auth_errors = False
+                page.get_by_test_id("dashboard-token").fill("tok-ops")
+                page.get_by_test_id("dashboard-open").click()
+                page.get_by_test_id("summary-day").wait_for(state="visible", timeout=3000)
+                allow_auth_errors = True
+                page.get_by_test_id("dashboard-token").fill("bad-refresh-tok")
+                page.get_by_test_id("dashboard-refresh").click()
                 err_loc.wait_for(state="visible", timeout=3000)
                 assert page.locator('[data-testid^="summary-"]').evaluate_all("els => els.filter(e => e.offsetParent !== null).length") == 0
                 assert page.locator('[data-testid^="exposure-"]').evaluate_all("els => els.filter(e => e.offsetParent !== null).length") == 0

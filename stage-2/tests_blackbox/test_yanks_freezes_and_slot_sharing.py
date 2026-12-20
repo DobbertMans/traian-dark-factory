@@ -351,3 +351,68 @@ def test_slot_sharing_and_multi_ecosystem_plan_rules(client: ExposureClient) -> 
     keys2 = [(u["deployment_id"], u["ecosystem"], u["package"]) for u in up2]
     assert len(keys2) == len(set(keys2))
     assert ("d1", "heron", "libz") in keys2 and ("d1", "crane", "libz") in keys2
+
+
+def test_yanks_freezes_precedence_refusal_replay_and_stage2_roundtrip(
+    client: ExposureClient, reset_state: dict,
+) -> None:
+    """Verify 7-step precedence on POST /yanks & POST /freezes and Stage 2 export/import fidelity."""
+    assert client.request("POST", "/releases", token="tok-feed", json_body={"ecosystem": "heron", "package": "libz", "version": "1.0", "day": 1}).status == 201
+    assert client.request("POST", "/releases", token="tok-feed", json_body={"ecosystem": "heron", "package": "libz", "version": "2.0", "day": 1}).status == 201
+    assert client.request("POST", "/advisories", token="tok-feed", json_body={
+        "advisory_id": "A1", "ecosystem": "heron", "package": "libz",
+        "ranges": [{"introduced": "1.0", "fixed": "2.0"}],
+        "severity": 80, "likelihood": 100, "day": 1,
+    }).status == 201
+    assert client.request("POST", "/deployments/d1/scans", token="tok-scanner", json_body={
+        "day": 2, "packages": [{"ecosystem": "heron", "package": "libz", "version": "0!1.0.0"}],
+    }).status == 200
+
+    # Step 4 (422) does NOT record Idempotency-Key on /yanks or /freezes
+    assert_error(
+        client.request("POST", "/yanks", token="tok-feed", idempotency_key="yk-step4", json_body={"ecosystem": "bad", "package": "libz", "version": "2.0", "day": 3}),
+        422, "validation_failed",
+    )
+    assert client.request("POST", "/yanks", token="tok-feed", idempotency_key="yk-step4", json_body={"ecosystem": "heron", "package": "libz", "version": "2.0.0", "day": 3}).status == 200
+
+    assert_error(
+        client.request("POST", "/freezes", token="tok-t1", idempotency_key="fr-step4", json_body={"deployment_id": "d1", "from": 2, "until": 3, "day": 3}),
+        422, "validation_failed",
+    )
+    assert client.request("POST", "/freezes", token="tok-t1", idempotency_key="fr-step4", json_body={"deployment_id": "d1", "from": 7, "until": 7, "day": 3}).status == 201
+
+    # Step 7 refusals (unknown_release on /yanks, body deployment_id 404 on /freezes) DO record Idempotency-Key for replay
+    y_ref = client.request("POST", "/yanks", token="tok-feed", idempotency_key="yk-step7", json_body={"ecosystem": "heron", "package": "libz", "version": "9.9", "day": 4})
+    assert_error(y_ref, 409, "unknown_release")
+    assert client.request("POST", "/releases", token="tok-feed", json_body={"ecosystem": "heron", "package": "libz", "version": "9.9", "day": 5}).status == 201
+    y_rep = client.request("POST", "/yanks", token="tok-feed", idempotency_key="yk-step7", json_body={"ecosystem": "heron", "package": "libz", "version": "9.9", "day": 4})
+    assert y_rep.status == 409 and y_rep.json() == y_ref.json()
+
+    f_ref = client.request("POST", "/freezes", token="tok-t1", idempotency_key="fr-step7", json_body={"deployment_id": "d3", "from": 8, "until": 9, "day": 5})
+    assert_error(f_ref, 404, "not_found")
+    f_rep = client.request("POST", "/freezes", token="tok-t1", idempotency_key="fr-step7", json_body={"deployment_id": "d3", "from": 8, "until": 9, "day": 5})
+    assert f_rep.status == 404 and f_rep.json() == f_ref.json()
+
+    # Stage 2 export -> reset -> import roundtrip preserves non-plain scan text, yanks, freezes, and idempotency replays
+    exported = client.request("GET", "/_test/export", timeout=10.0)
+    assert exported.status == 200
+    assert client.request("POST", "/_test/reset", json_body={
+        "teams": [{"team_id": "tx", "token": "tx"}], "deployments": [],
+        "feed_token": "fx", "scanner_token": "sx", "ops_token": "ox",
+    }, timeout=10.0).status == 204
+    assert client.request("POST", "/_test/import", raw_body=exported.raw, timeout=10.0).status == 204
+
+    assert client.request("GET", "/deployments/d1", token="tok-t1").json()["deployment"]["packages"] == [
+        {"ecosystem": "heron", "package": "libz", "version": "0!1.0.0"},
+    ]
+    assert_error(
+        client.request("POST", "/yanks", token="tok-feed", json_body={"ecosystem": "heron", "package": "libz", "version": "2.0", "day": 6}),
+        409, "already_yanked",
+    )
+    # Day 7 is frozen on d1 -> 0 upgrades; day 10 is unfrozen -> upgrades to non-yanked 9.9
+    p7 = client.request("POST", "/plans", token="tok-ops", json_body={"day": 7, "slots": 5})
+    assert p7.status == 201 and p7.json()["plan"]["upgrades"] == []
+    p10 = client.request("POST", "/plans", token="tok-ops", json_body={"day": 10, "slots": 5})
+    assert p10.status == 201 and p10.json()["plan"]["upgrades"] == [
+        {"deployment_id": "d1", "ecosystem": "heron", "package": "libz", "version": "9.9"},
+    ]

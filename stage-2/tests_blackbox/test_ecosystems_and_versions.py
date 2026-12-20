@@ -113,7 +113,7 @@ def test_ecosystem_defaulting_validation_isolation_and_package_ordering(
         {"ecosystem": "wren", "package": "libz", "version": "1.0.0-rc.1"},
     ]
 
-    # GET /exposures?ecosystem=... filtering
+    # GET /exposures?ecosystem=... filtering combined with deployment_id, limit, after, and team scoping
     all_exps = client.request("GET", "/exposures", token="tok-ops").json()["exposures"]
     assert [(e["advisory_id"], e["ecosystem"]) for e in all_exps] == [("ADV-H", "heron"), ("ADV-P", "plain")]
     heron_exps = client.request("GET", "/exposures", token="tok-ops", query={"ecosystem": "heron"}).json()
@@ -121,6 +121,32 @@ def test_ecosystem_defaulting_validation_isolation_and_package_ordering(
     assert heron_exps["has_more"] is False
     wren_exps = client.request("GET", "/exposures", token="tok-ops", query={"ecosystem": "wren"}).json()
     assert wren_exps == {"exposures": [], "has_more": False}
+
+    # Combined filters: team token + deployment_id + ecosystem + limit + after
+    assert client.request("POST", "/advisories", token="tok-feed", json_body={
+        "advisory_id": "ADV-H2", "ecosystem": "heron", "package": "libz",
+        "ranges": [{"introduced": "1.0", "fixed": "3.0"}],
+        "severity": 50, "likelihood": 100, "day": 2,
+    }).status == 201
+    assert client.request("POST", "/deployments/d3/scans", token="tok-scanner", json_body={
+        "day": 2, "packages": [{"ecosystem": "heron", "package": "libz", "version": "2.0"}],
+    }).status == 200
+    p1 = client.request("GET", "/exposures", token="tok-t1", query={
+        "deployment_id": "d1", "ecosystem": "heron", "limit": 1,
+    })
+    assert p1.status == 200
+    assert [e["advisory_id"] for e in p1.json()["exposures"]] == ["ADV-H"]
+    assert p1.json()["has_more"] is True
+    p2 = client.request("GET", "/exposures", token="tok-t1", query={
+        "deployment_id": "d1", "ecosystem": "heron", "limit": 1, "after": "d1/ADV-H",
+    })
+    assert p2.status == 200
+    assert [e["advisory_id"] for e in p2.json()["exposures"]] == ["ADV-H2"]
+    assert p2.json()["has_more"] is False
+    assert_error(
+        client.request("GET", "/exposures", token="tok-t1", query={"deployment_id": "d3", "ecosystem": "heron"}),
+        404, "not_found",
+    )
 
 
 @pytest.mark.parametrize(
@@ -170,6 +196,7 @@ def test_ecosystem_defaulting_validation_isolation_and_package_ordering(
             [
                 "0~a",
                 "1.0~rc1",
+                "1.0~~",
                 "1.0~",
                 "1.0",
                 "1.0-1",
