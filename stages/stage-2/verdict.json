@@ -1,40 +1,28 @@
 {
   "stage": "stage-2",
   "phase": "phase-1-branch-review",
-  "reviewed_branch": "seat/tester",
-  "reviewed_commit": "1d3ea54f1758759eefed6a896c7fbe3f3d6fc29a",
+  "reviewed_branch": "seat/optimizer",
+  "reviewed_commit": "1ef8c94adf74d0fb43c0791f30c324519a6d6a83",
   "decision": "REJECT",
   "checks_run": [
     {
-      "command": "git diff --stat 2ea2b76531f8151aec334ec039eba377bec4e64c..1d3ea54f1758759eefed6a896c7fbe3f3d6fc29a && python3 -m py_compile stage-2/tests_blackbox/*.py && pytest --collect-only -q stage-2/tests_blackbox && grep -rnE '^\\s*(from|import)\\s+app\\b' stage-2/tests_blackbox",
+      "command": "git diff --stat 8892d0adf96ddc17a6b421c7127e54089babcbcc..1ef8c94adf74d0fb43c0791f30c324519a6d6a83 && python3 -m py_compile stage-2/app/planner.py stage-2/bench/*.py && python3 -m json.tool stage-2/bench/results.json > /dev/null",
       "exit_code": 0,
-      "output": "9 files changed (all under stage-2/tests_blackbox/ and stages/stage-2/status/tester.md; stage-1/ and stage-2/app/ untouched); 35 tests collected in 0.28s; NO_APP_IMPORTS_OK."
+      "output": "OPT_COMPILE_AND_JSON_OK: 10 files changed (stage-2/app/planner.py, 8 files in stage-2/bench/, stages/stage-2/status/optimizer.md); stage-1/ untouched; regular file modes; pure stdlib read-only planner."
     },
     {
-      "command": "Spec compliance audit of stage-2/tests_blackbox/test_ecosystems_and_versions.py, test_yanks_freezes_and_slot_sharing.py, and test_stage1_upgrade_and_dashboard.py against stage-2.md",
+      "command": "Adversarial Rule 4 slot-sharing reproducer against stage-2/app/planner.py build_plan(s, day=0, slots=2) with d1/d2 heron libz (net-negative gain to 2.0) and d3 plain libp (net-negative gain to 2.0.0)",
       "exit_code": 1,
-      "output": "Found 3 blocking spec-mismatch assertions that will falsely fail compliant Stage 2 implementations."
+      "output": "RULE 4 VIOLATION: build_plan returned [{'deployment_id':'d1','ecosystem':'heron','package':'libz','version':'2.0'}, {'deployment_id':'d2','ecosystem':'heron','package':'libz','version':'2.0'}] — actual_slots=1 < requested slots=2 while d3 plain libp remained closable."
     }
   ],
-  "ui_check": "not_applicable (test suite branch review)",
+  "ui_check": "not_applicable (planner branch review)",
   "issues": [
     {
       "severity": "blocking",
-      "file": "stage-2/tests_blackbox/test_ecosystems_and_versions.py",
-      "lines": "195-200",
-      "description": "Wrong crane version order: ordered_versions lists \"1.0~rc1\", \"1.0~~\", \"1.0~\". Per stage-2.md ('~' < end-of-run < letters), at character 1 of the non-digit run after '1.0', '~' < end-of-run < 'r', so the true order is \"1.0~~\" < \"1.0~\" < \"1.0~rc1\" < \"1.0\". Reversing this makes the test reject compliant crane comparators."
-    },
-    {
-      "severity": "blocking",
-      "file": "stage-2/tests_blackbox/test_stage1_upgrade_and_dashboard.py",
-      "lines": "378-381",
-      "description": "Non-spec pre-login visibility and option-order assertions: before dashboard-open succeeds, the test asserts dashboard-refresh and exposures-ecosystem are visible and asserts exact list order [\"\", \"plain\", \"wren\", \"heron\", \"crane\"]. stage-2.md only mandates that no summary-* or exposure-* element is visible before dashboard-open succeeds; placing exposures-ecosystem (and/or dashboard-refresh) inside the hidden fleet container until login is valid, and option order among the four ecosystems is not fixed. Check visibility after dashboard-open succeeds and assert len(option_vals) == 5 and set(option_vals) == {\"\", \"plain\", \"wren\", \"heron\", \"crane\"}."
-    },
-    {
-      "severity": "blocking",
-      "file": "stage-2/tests_blackbox/test_stage1_upgrade_and_dashboard.py",
-      "lines": "473-481",
-      "description": "Contradictory dashboard-refresh token test: after opening with tok-ops, the test edits dashboard-token to 'bad-refresh-tok' without clicking dashboard-open, clicks dashboard-refresh, and expects dashboard-error. Per stage-2.md, dashboard-refresh 'Reads the fleet again, keeping the token and the ecosystem filter' (whereas dashboard-open reads with dashboard-token). A compliant UI storing the active ops token on Open keeps tok-ops on Refresh. Lines 465-471 already verify transitioning from a valid session to an invalid token via dashboard-open; remove lines 473-481."
+      "file": "stage-2/app/planner.py",
+      "lines": "210-237",
+      "description": "§1 Rule 4 violation in the Phase 2 fallback loop: cost is incremented unconditionally (cost += 1) for every entry chosen from singles, without tracking already-opened non-plain shared slot keys (pkg, vkey). When two upgrades of the same non-plain (pkg, vkey) are picked (either Phase 1 + Phase 2 or two Phase 2 iterations), they consume only 1 actual slot together, yet cost increments twice and hits slots early, omitting remaining closable exposures while actual_slots < slots. Fix: maintain shared_slots = set() for non-plain (pkg, vkey) opened in Phase 1 and Phase 2, and increment cost += 1 in Phase 2 only when pkg[0] == 'plain' or (pkg, cands[i][0]) not in shared_slots (adding it to shared_slots). Re-verify bench/results.json if needed and push."
     }
   ]
 }

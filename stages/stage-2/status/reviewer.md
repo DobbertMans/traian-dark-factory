@@ -2,14 +2,12 @@
 
 - **Stage:** stage-2 (Track: exposure)
 - **Branch:** `seat/reviewer`
-- **Synced `origin/main`:** `2ea2b76531f8151aec334ec039eba377bec4e64c`
+- **Synced `origin/main`:** `8892d0adf96ddc17a6b421c7127e54089babcbcc`
 - **Done:**
   - Independently extracted 21 Stage 2 requirements (`R2-001`–`R2-021`) into `stages/stage-2/requirements_reviewer.json` (`5f0cc5c6be5e2db14b6b141b51c4122749f5aacf`).
-  - Phase 1 review of `seat/builder-core` Stage 2 bootstrap @ `e730ec408a7b033767fd2ba47d2406381e9c563a`: **BRANCH_ACCEPT** (`dbdda02b6c7167237594de92783a085f5e8ffed5`).
-  - Phase 1 review of `seat/tester` Stage 2 black-box suite @ `1d3ea54f1758759eefed6a896c7fbe3f3d6fc29a`: **REJECT** (`stages/stage-2/verdict.json`) — 3 blocking spec-mismatch assertions found:
-    1. `test_ecosystems_and_versions.py:195-200`: wrong `crane` order (`"1.0~rc1"` placed before `"1.0~~"` and `"1.0~"`).
-    2. `test_stage1_upgrade_and_dashboard.py:378-381`: non-spec pre-login visibility assertions on `dashboard-refresh`/`exposures-ecosystem` and hardcoded option list order.
-    3. `test_stage1_upgrade_and_dashboard.py:473-481`: contradictory `dashboard-refresh` test expecting unsaved input in `dashboard-token` to override the kept ops token.
+  - Phase 1 review of `seat/builder-core` Stage 2 bootstrap @ `e730ec408a7b033767fd2ba47d2406381e9c563a`: **BRANCH_ACCEPT** (`dbdda02b6c7167237594de92783a085f5e8ffed5`) — merged to `main` @ `8892d0ad`.
+  - Phase 1 review of `seat/tester` @ `1d3ea54f1758759eefed6a896c7fbe3f3d6fc29a`: **REJECT** (`61e5e4b4c68fd0a6c1c9ed7462b6a06c6e63af65`) — 3 blocking spec-mismatch assertions.
+  - Phase 1 review of `seat/optimizer` @ `1ef8c94adf74d0fb43c0791f30c324519a6d6a83`: **REJECT** (`stages/stage-2/verdict.json`) — reproducible §1 Rule 4 violation in `stage-2/app/planner.py:210-237` (Phase 2 fallback loop increments `cost += 1` without checking already-opened non-`plain` shared `(pkg, vkey)` slots, returning `actual_slots=1 < slots=2` while closable exposures remain).
 - **In Progress:** None.
 - **Next Step:**
-  - Re-review `seat/tester` once the 3 assertions are fixed, and review `seat/builder-ui` (including Playwright UI screenshots) and `seat/optimizer` when ready.
+  - Re-review `seat/tester` and `seat/optimizer` after fixes, and review `seat/builder-ui` (with Playwright screenshots at `375x812` & `1440x900`) when ready.
