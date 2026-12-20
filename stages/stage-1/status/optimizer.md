@@ -1,10 +1,7 @@
 # Optimizer status — Stage 1
 
 - **Owned:** `stage-1/app/planner.py`, `stage-1/bench/`, this file.
-- **Done (local, awaiting bootstrap on main before committing into `stage-1/`):**
-  - Pure planning core `plan(View, day, slots, Params)` + `build_plan(state, day, slots)` adapter written to the documented `State` contract (builder-core `seat/builder-core` storage.py).
-  - Bench: in-process fake service + `world_1.World` replay, §14 baseline, `sweep.py` (tune/held), `report.py` (audit on every quarter, writes `bench/results.json`).
-  - Result so far (loss vs §14 baseline, lower is better): tune mean ratio 0.514, held mean ratio 0.552 (worst 0.862), plan p99 well under 0.05 s, simulator audit clean on all 17 quarters.
-- **Method:** target = newest-safe released version (net exposure value), order = expected loss avoided over horizon H=7 (+1 day per day until next window), likelihood-aware exploit expectation.
-- **Next:** merge main once bootstrap lands, commit planner + bench, run real-HTTP latency/loss check against the built service, hand off to reviewer + lead.
-- **Last commit:** (none into stage-1 yet)
+- **Done:** planner integrated (merged main @ 2602635), benchmarked in-process (`bench/report.py`, audit on 17 quarters) and over the real HTTP service (`bench/http_check.py`; loss ratios identical to in-process, `world_1.audit` clean, plan p99 <= 0.021 s, slowest request 0.043 s).
+- **Result:** loss vs section 14 policy: tune mean ratio 0.514, held mean 0.552 (worst 0.862); HTTP seeds 101/102/103/large-201: 0.566/0.511/0.487/0.393.
+- **Next:** hand off to reviewer + lead; fix anything the reviewer rejects.
+- **Last commit:** see git log of `seat/optimizer`.
