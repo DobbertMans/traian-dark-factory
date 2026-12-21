@@ -1,4 +1,4 @@
-"""Play quarters over HTTP against the real service (world_1.World + its audit), for the shipped
+"""Play quarters over HTTP against the real service (world_2.World + its audit), for the shipped
 planner and the section 14 baseline, and record loss and request latency.
 
     python bench/http_check.py [--seeds 1,2,3] [--profile default|large|small] [--out results.json]
@@ -14,7 +14,7 @@ import tempfile
 import time
 
 import httpx
-import world_1 as w
+import world_2 as w
 from sweep import PROFILES
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -65,7 +65,7 @@ def play(seed, profile, baseline):
     proc, url = serve(baseline)
     try:
         svc = TimedHttp(url)
-        world = w.World(w.make_quarter(seed, **PROFILES[profile]), svc, 1)
+        world = w.World(w.make_quarter(seed, **PROFILES[profile]), svc, 2)
         world.play()
         w.audit(world)
         svc.close()
