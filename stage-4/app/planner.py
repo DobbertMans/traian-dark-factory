@@ -518,15 +518,19 @@ class _Needs:
         return r
 
 
-def view_of(state) -> View:
+def view_of(state, day=None) -> View:
+    # Stage 4 bootstrap contract: a withdrawn advisory covers nothing; exposures accepted
+    # on the plan's day are left off (rule 4 does not count them).
     advisories = {
-        aid: Adv(a["pk"], list(a["ranges"]), a["severity"], a["likelihood"],
+        aid: Adv(a["pk"], [] if a.get("withdrawn_day") is not None else list(a["ranges"]),
+                 a["severity"], a["likelihood"],
                  a["published_day"], a["exploited_day"])
         for aid, a in state.advisories.items()}
     deployments = {
         did: (d["criticality"], tuple(d["windows"]), d["packages"])
         for did, d in state.deployments.items()}
-    exposures = {key: e["opened_day"] for key, e in state.exposures.items()}
+    exposures = {key: e["opened_day"] for key, e in state.exposures.items()
+                 if day is None or not state.is_accepted(key[0], key[1], day)}
     return View(deployments=deployments, releases=state.releases, text=state.release_text,
                 yanked=state.yanked, advisories=advisories, by_package=state.adv_by_pkg,
                 exposures=exposures, frozen=state.freezes, needs=_Needs(state.release_requires))
@@ -534,4 +538,4 @@ def view_of(state) -> View:
 
 def build_plan(state, day: int, slots: int) -> list[dict]:
     """Upgrades for `day`; `state` is read, never changed."""
-    return plan(view_of(state), day, slots, DEFAULT)
+    return plan(view_of(state, day), day, slots, DEFAULT)
