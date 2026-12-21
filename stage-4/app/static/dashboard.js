@@ -60,6 +60,7 @@
       cell(row, 'Version', x.version, id + '-version', 'cell-version');
       cell(row, 'Brought in by', (x.via && x.via.length) ? x.via.join(', ') : 'none', null, 'cell-via');
       cell(row, 'Fix by (day)', x.fix_by, id + '-due', 'cell-due');
+      cell(row, 'Accepted until (day)', x.accepted_until === null || x.accepted_until === undefined ? 'none' : x.accepted_until, null, 'cell-due');
       var state = stateOf(x);
       var badge = cell(row, 'State', state, id + '-state', 'badge');
       badge.setAttribute('data-state', state);

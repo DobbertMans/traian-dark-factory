@@ -58,8 +58,19 @@ class Api:
             body["ecosystem"] = ecosystem
         return self.ok("/advisories", "feed", body)
 
-    def exploit(self, advisory_id, day):
-        return self.ok(f"/advisories/{advisory_id}/exploited", "feed", {"day": day})
+    def exploit(self, advisory_id, day, since=None):
+        body = {"day": day} if since is None else {"day": day, "since": since}
+        return self.ok(f"/advisories/{advisory_id}/exploited", "feed", body)
+
+    def amend(self, advisory_id, day, **fields):
+        return self.ok(f"/advisories/{advisory_id}/amendments", "feed", {"day": day, **fields})
+
+    def withdraw(self, advisory_id, day):
+        return self.ok(f"/advisories/{advisory_id}/withdrawal", "feed", {"day": day})
+
+    def accept(self, deployment_id, advisory_id, until, day, who="ops"):
+        return self.ok("/acceptances", who, {"deployment_id": deployment_id, "advisory_id": advisory_id,
+                                             "until": until, "day": day})
 
     def change(self, deployment_id, day, **fields):
         return self.ok(f"/deployments/{deployment_id}/changes", "ops", {"day": day, **fields})
