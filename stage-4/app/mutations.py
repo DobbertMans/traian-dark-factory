@@ -30,7 +30,8 @@ def advisory_view(adv: dict) -> dict:
     return {"advisory_id": adv["advisory_id"], "ecosystem": adv["ecosystem"], "package": adv["package"],
             "ranges": [{"introduced": i, "fixed": f} for i, f in adv["ranges_text"]],
             "severity": adv["severity"], "likelihood": adv["likelihood"],
-            "published_day": adv["published_day"], "exploited_day": adv["exploited_day"]}
+            "published_day": adv["published_day"], "exploited_day": adv["exploited_day"],
+            "amended_day": adv.get("amended_day"), "withdrawn_day": adv.get("withdrawn_day")}
 
 
 def deployment_view(dep: dict) -> dict:
@@ -88,7 +89,9 @@ def apply_reset(_: State, a: dict) -> State:
     for did, tid, crit, win in a["deployments"]:
         s.deployments[did] = {"deployment_id": did, "team_id": tid, "criticality": crit,
                               "windows": list(win), "packages": {}, "package_text": {},
-                              "last_scan_day": None, "scans": [], "attrs": [(-1, crit, list(win))]}
+                              "last_scan_day": None}
+        s.dep_scans[did] = []
+        s.dep_attrs[did] = [(-1, -1, crit, list(win))]
     return s
 
 
@@ -236,22 +239,22 @@ def apply_freezes(s: State, a: dict):
 
 
 # ---------------- advisories ----------------
+def _ranges(eco: str, rs: Any) -> list:
+    if not isinstance(rs, list) or not 1 <= len(rs) <= 10:
+        raise bad("ranges must hold 1 to 10 ranges")
+    return [_validate_range(eco, r) for r in rs]
+
+
+def _range_keys(eco: str, ranges: list) -> list:
+    return [(None if i is None else vparse(eco, i), None if f is None else vparse(eco, f)) for i, f in ranges]
+
+
 def validate_advisories(body: Any, path: dict) -> dict:
     req_obj(body, {"advisory_id", "package", "ranges", "severity", "likelihood", "day"}, {"ecosystem"})
     eco = req_eco(body)
     req_id(body["advisory_id"], "advisory_id")
     req_pkg(body["package"])
-    rs = body["ranges"]
-    if not isinstance(rs, list) or not 1 <= len(rs) <= 10:
-        raise bad("ranges must hold 1 to 10 ranges")
-    ranges = []
-    for r in rs:
-        req_obj(r, {"introduced", "fixed"}, what="range")
-        i = None if r["introduced"] is None else vparse(eco, r["introduced"])
-        f = None if r["fixed"] is None else vparse(eco, r["fixed"])
-        if i is not None and f is not None and not i < f:
-            raise bad("introduced must be older than fixed")
-        ranges.append([r["introduced"], r["fixed"]])
+    ranges = _ranges(eco, body["ranges"])
     return {"advisory_id": body["advisory_id"], "ecosystem": eco, "package": body["package"], "ranges": ranges,
             "severity": req_int(body, "severity", 0, 100), "likelihood": req_int(body, "likelihood", 0, 1000),
             "day": _day(body)}
@@ -265,34 +268,117 @@ def check_advisories(s: State, a: dict) -> None:
 def apply_advisories(s: State, a: dict):
     eco = _eco(a)
     pk = (eco, a["package"])
+    keys = _range_keys(eco, a["ranges"])
+    text = [[i, f] for i, f in a["ranges"]]
     adv = {"advisory_id": a["advisory_id"], "ecosystem": eco, "package": a["package"], "pk": pk,
-           "ranges": [(None if i is None else vparse(eco, i), None if f is None else vparse(eco, f))
-                      for i, f in a["ranges"]],
-           "ranges_text": [[i, f] for i, f in a["ranges"]],
-           "severity": a["severity"], "likelihood": a["likelihood"],
-           "published_day": a["day"], "exploited_day": None}
+           "ranges": keys, "ranges_text": text, "severity": a["severity"], "likelihood": a["likelihood"],
+           "published_day": a["day"], "exploited_day": None, "amended_day": None, "withdrawn_day": None}
     s.advisories[adv["advisory_id"]] = adv
+    s.adv_events[adv["advisory_id"]] = [(a["day"], s.cur_seq, "publish", keys, a["severity"], text)]
     s.adv_by_pkg.setdefault(pk, []).append(adv["advisory_id"])
-    for did in s.dep_by_pkg.get(pk, ()):
-        if s.affects(adv, s.deployments[did]["packages"][pk]):
-            s.open_exposure(did, adv["advisory_id"], a["day"])
+    s.touch_pkg(pk)
     return 201, {"advisory": advisory_view(adv)}
 
 
-def validate_exploited(body: Any, path: dict) -> dict:
+def _not_withdrawn(s: State, aid: str) -> None:
+    if s.advisories[aid]["withdrawn_day"] is not None:
+        raise ApiError(409, "withdrawn", "advisory withdrawn")
+
+
+def validate_amendments(body: Any, path: dict) -> dict:
+    req_obj(body, {"day"}, {"ranges", "severity"})
+    if "ranges" not in body and "severity" not in body:
+        raise bad("ranges or severity required")
+    a = {"advisory_id": path["advisory_id"], "day": _day(body)}
+    if "ranges" in body:
+        a["ranges"] = _ranges(path["ecosystem"], body["ranges"])
+    if "severity" in body:
+        a["severity"] = req_int(body, "severity", 0, 100)
+    return a
+
+
+def check_amendments(s: State, a: dict) -> None:
+    _not_withdrawn(s, a["advisory_id"])
+
+
+def apply_amendments(s: State, a: dict):
+    adv = s.advisories[a["advisory_id"]]
+    keys = text = None
+    if "ranges" in a:
+        keys = _range_keys(adv["ecosystem"], a["ranges"])
+        text = [[i, f] for i, f in a["ranges"]]
+        # The current record shows the last amendment by (day, seq); days never decrease here.
+        adv["ranges"], adv["ranges_text"] = keys, text
+    if "severity" in a:
+        adv["severity"] = a["severity"]
+    adv["amended_day"] = a["day"]
+    s.adv_events[a["advisory_id"]].append((a["day"], s.cur_seq, "amend", keys, a.get("severity"), text))
+    s.touch_pkg(adv["pk"])
+    return 200, {"advisory": advisory_view(adv)}
+
+
+def validate_withdrawal(body: Any, path: dict) -> dict:
     req_obj(body, {"day"})
     return {"advisory_id": path["advisory_id"], "day": _day(body)}
 
 
+def check_withdrawal(s: State, a: dict) -> None:
+    _not_withdrawn(s, a["advisory_id"])
+
+
+def apply_withdrawal(s: State, a: dict):
+    adv = s.advisories[a["advisory_id"]]
+    adv["withdrawn_day"] = a["day"]
+    s.adv_events[a["advisory_id"]].append((a["day"], s.cur_seq, "withdraw", None, None, None))
+    s.touch_pkg(adv["pk"])
+    return 200, {"advisory": advisory_view(adv)}
+
+
+def validate_exploited(body: Any, path: dict) -> dict:
+    req_obj(body, {"day"}, {"since"})
+    day = _day(body)
+    a = {"advisory_id": path["advisory_id"], "day": day}
+    if "since" in body:
+        a["since"] = req_int(body, "since", 0, day)
+    return a
+
+
 def check_exploited(s: State, a: dict) -> None:
-    if s.advisories[a["advisory_id"]]["exploited_day"] is not None:
+    adv = s.advisories[a["advisory_id"]]
+    _not_withdrawn(s, a["advisory_id"])
+    if adv["exploited_day"] is not None:
         raise ApiError(409, "already_exploited", "already flagged")
+    if "since" in a and a["since"] < adv["published_day"]:
+        raise ApiError(409, "before_publication", "since is before the advisory's publication")
 
 
 def apply_exploited(s: State, a: dict):
     adv = s.advisories[a["advisory_id"]]
-    adv["exploited_day"] = a["day"]
+    adv["exploited_day"] = a.get("since", a["day"])
+    s.adv_flag[a["advisory_id"]] = (s.cur_seq, adv["exploited_day"])
     return 200, {"advisory": advisory_view(adv)}
+
+
+# ---------------- acceptances ----------------
+def validate_acceptances(body: Any, path: dict) -> dict:
+    req_obj(body, {"deployment_id", "advisory_id", "until", "day"})
+    day = _day(body)
+    req_id(body["deployment_id"], "deployment_id")
+    req_id(body["advisory_id"], "advisory_id")
+    return {"deployment_id": body["deployment_id"], "advisory_id": body["advisory_id"],
+            "until": req_int(body, "until", day), "day": day}
+
+
+def check_acceptances(s: State, a: dict, caller=None) -> None:
+    check_freezes(s, a, caller)
+    if (a["deployment_id"], a["advisory_id"]) not in s.exposures:
+        raise ApiError(409, "not_exposed", "no open exposure to that advisory")
+
+
+def apply_acceptances(s: State, a: dict):
+    s.acceptances.append((s.cur_seq, a["deployment_id"], a["advisory_id"], a["day"], a["until"]))
+    return 201, {"acceptance": {"deployment_id": a["deployment_id"], "advisory_id": a["advisory_id"],
+                                "from": a["day"], "until": a["until"]}}
 
 
 # ---------------- scans ----------------
@@ -328,26 +414,18 @@ def check_scans(s: State, a: dict) -> None:
 def apply_scans(s: State, a: dict):
     did, day = a["deployment_id"], a["day"]
     dep = s.deployments[did]
-    for p in dep["packages"]:
-        s.dep_by_pkg.get(p, set()).discard(did)
-    dep["packages"], dep["package_text"] = {}, {}
-    for pk, key, v in _scan_entries(a):
-        dep["packages"][pk] = key
-        dep["package_text"][pk] = v
-    dep["last_scan_day"] = day
-    dep["scans"].append((day, dep["packages"], dep["package_text"]))
-    for p in dep["packages"]:
-        s.dep_by_pkg.setdefault(p, set()).add(did)
-    want = set()
-    for p, v in dep["packages"].items():
-        for aid in s.adv_by_pkg.get(p, ()):
-            if s.affects(s.advisories[aid], v):
-                want.add(aid)
-    for key in [k for k in s.exposures if k[0] == did and k[1] not in want]:
-        s.close_exposure(key, day)
-    for aid in sorted(want):
-        if (did, aid) not in s.exposures:
-            s.open_exposure(did, aid, day)
+    pk, pt = {}, {}
+    for p, key, v in _scan_entries(a):
+        pk[p], pt[p] = key, v
+        s.pkg_ever.setdefault(p, set()).add(did)
+    s.dep_scans[did].append((day, s.cur_seq, pk, pt))
+    s.touch_dep(did)
+    if dep["last_scan_day"] is None or day >= dep["last_scan_day"]:
+        for p in dep["packages"]:
+            s.dep_by_pkg.get(p, set()).discard(did)
+        dep["packages"], dep["package_text"], dep["last_scan_day"] = pk, pt, day
+        for p in pk:
+            s.dep_by_pkg.setdefault(p, set()).add(did)
     return 200, {"deployment": deployment_view(dep)}
 
 
@@ -370,7 +448,7 @@ def apply_changes(s: State, a: dict):
         dep["criticality"] = a["criticality"]
     if "windows" in a:
         dep["windows"] = list(a["windows"])
-    dep["attrs"].append((a["day"], dep["criticality"], list(dep["windows"])))
+    s.dep_attrs[a["deployment_id"]].append((a["day"], s.cur_seq, dep["criticality"], list(dep["windows"])))
     return 200, {"deployment": deployment_view(dep)}
 
 
@@ -411,6 +489,9 @@ OPS = {
     "freezes": (validate_freezes, check_freezes, apply_freezes),
     "advisories": (validate_advisories, check_advisories, apply_advisories),
     "exploited": (validate_exploited, check_exploited, apply_exploited),
+    "amendments": (validate_amendments, check_amendments, apply_amendments),
+    "withdrawal": (validate_withdrawal, check_withdrawal, apply_withdrawal),
+    "acceptances": (validate_acceptances, check_acceptances, apply_acceptances),
     "scans": (validate_scans, check_scans, apply_scans),
     "changes": (validate_changes, _noop, apply_changes),
     "plans": (validate_plans, check_plans, apply_plans),
@@ -423,8 +504,14 @@ def apply_entry(s: State, e: dict) -> tuple[State, Any]:
     if e["op"] == "import":
         return replay(e["args"]["log"]), None
     if e["op"] == "floor":
-        s.min_as_of_day = max(s.min_as_of_day, e["args"]["day"])
+        fa = e["args"]
+        if fa.get("as_of", True):
+            s.min_as_of_day = max(s.min_as_of_day, fa["day"])
+        if fa.get("late", False):
+            s.min_scan_day = max(s.min_scan_day, fa["day"])
+            s.min_known_day = max(s.min_known_day, fa["day"])
         return s, None
+    s.cur_seq = s.next_seq(e["args"]["day"])
     res = OPS[e["op"]][2](s, e["args"])
     s.max_day = max(s.max_day, e["args"]["day"])
     return s, res
