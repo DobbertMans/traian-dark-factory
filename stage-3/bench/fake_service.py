@@ -7,7 +7,7 @@ import re
 import time
 
 from app.planner import Adv, View, fix_by
-from world_2 import order
+from world_3 import order
 
 
 def key_of(row):
@@ -30,7 +30,7 @@ class FakeService:
         self.view = View(
             deployments={i: (d["criticality"], tuple(d["windows"]), {})
                          for i, d in self.dep_rows.items()},
-            releases={}, text={}, yanked=set(), advisories={}, by_package={}, exposures={}, frozen={})
+            releases={}, text={}, yanked=set(), advisories={}, by_package={}, exposures={}, frozen={}, needs={})
         self.texts = {i: {} for i in self.dep_rows}      # dep -> {pkg key: scanned text}
         self.adv_rows = {}
         self.last_scan = {i: None for i in self.dep_rows}
@@ -62,8 +62,25 @@ class FakeService:
                         "package": a.package[1], "version": self.texts[dep][a.package],
                         "opened_day": opened, "fix_by": fix_by(opened, a.severity),
                         "exploited": a.exploited_day is not None,
-                        "overdue": self.day > fix_by(opened, a.severity)})
+                        "overdue": self.day > fix_by(opened, a.severity),
+                        "via": self._via(dep)[a.package]})
         return out
+
+    def _via(self, dep):
+        running = self.view.deployments[dep][2]
+        needs = self.view.needs
+        edges = {k: [d for d, _, _ in needs.get((k, v), ()) if d in running] for k, v in running.items()}
+        required = {d for found in edges.values() for d in found}
+        via = {k: set() for k in running}
+        for top in sorted(set(running) - required):
+            seen, stack = set(), [top]
+            while stack:
+                k = stack.pop()
+                if k not in seen:
+                    seen.add(k)
+                    via[k].add(top[1])
+                    stack.extend(edges[k])
+        return {k: sorted(n) for k, n in via.items()}
 
     def get(self, path, token, **params):
         self.calls += 1
@@ -126,8 +143,13 @@ class FakeService:
             lst.append(vk)
             lst.sort()
             v.text[(pkg, vk)] = body["version"]
+            v.needs[(pkg, vk)] = tuple(
+                ((pkg[0], r["package"]),
+                 None if r["range"]["introduced"] is None else order(pkg[0], r["range"]["introduced"]),
+                 None if r["range"]["fixed"] is None else order(pkg[0], r["range"]["fixed"]))
+                for r in body.get("requires", ()))
             self.day = day
-            return 201, {"release": body}
+            return 201, {"release": {**body, "requires": body.get("requires", [])}}
         if path == "/yanks":
             pkg = key_of(body)
             vk = order(pkg[0], body["version"])

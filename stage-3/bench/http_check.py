@@ -1,4 +1,4 @@
-"""Play quarters over HTTP against the real service (world_2.World + its audit), for the shipped
+"""Play quarters over HTTP against the real service (world_3.World + its audit), for the shipped
 planner and the section 14 baseline, and record loss and request latency.
 
     python bench/http_check.py [--seeds 1,2,3] [--profile default|large|small] [--out results.json]
@@ -14,8 +14,8 @@ import tempfile
 import time
 
 import httpx
-import world_2 as w
-from sweep import PROFILES
+import world_3 as w
+from sweep import SIZES, sizes
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -61,13 +61,18 @@ def pct(xs, q):
     return round(xs[min(len(xs) - 1, int(q * len(xs)))], 4) if xs else None
 
 
-def play(seed, profile, baseline):
+def play(seed, size, wprofile, baseline):
+    if baseline:           # the starting policy is slow in pure Python: play it in-process
+        from run_quarter import run
+        import baseline as policy
+        loss = run(seed, policy.baseline, None, profile=wprofile, **sizes(wprofile, size))[0]
+        return dict(loss=loss)
     proc, url = serve(baseline)
     try:
         svc = TimedHttp(url)
-        world = w.World(w.make_quarter(seed, **PROFILES[profile]), svc, 2)
+        world = w.World(w.make_quarter(seed, profile=wprofile, **sizes(wprofile, size)), svc, 3)
         world.play()
-        w.audit(world)
+        w.audit(world, days="all")
         svc.close()
         return dict(loss=world.result.loss, calls=svc.calls, slowest_s=round(svc.slowest, 4),
                     p50_s=pct(svc.times, .5), p99_s=pct(svc.times, .99),
@@ -81,15 +86,16 @@ def play(seed, profile, baseline):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", default="101,102")
-    ap.add_argument("--profile", default="default")
+    ap.add_argument("--size", default="default")
+    ap.add_argument("--wprofile", default="standard")
     ap.add_argument("--out", default=str(HERE / "http_results.json"))
     a = ap.parse_args()
     rows = []
     for seed in map(int, a.seeds.split(",")):
-        base = play(seed, a.profile, True)
-        cand = play(seed, a.profile, False)
+        base = play(seed, a.size, a.wprofile, True)
+        cand = play(seed, a.size, a.wprofile, False)
         ratio = round(cand["loss"] / base["loss"], 4)
-        rows.append(dict(profile=a.profile, seed=seed, ratio=ratio, baseline=base, candidate=cand))
-        print(seed, a.profile, "ratio", ratio, "cand plan p99", cand["plan_p99_s"],
+        rows.append(dict(profile=a.wprofile, size=a.size, seed=seed, ratio=ratio, baseline=base, candidate=cand))
+        print(seed, a.wprofile, a.size, "ratio", ratio, "cand plan p99", cand["plan_p99_s"],
               "slowest", cand["slowest_s"], flush=True)
     pathlib.Path(a.out).write_text(json.dumps(rows, indent=1))
