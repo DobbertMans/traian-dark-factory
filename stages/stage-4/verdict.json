@@ -1,40 +1,44 @@
 {
   "stage": "stage-4",
-  "phase": "phase-1-branch-review",
-  "seat": "builder-core",
-  "reviewed_commit": "5a076c75279061cbb8b519be450282102e070bea",
-  "base_main_commit": "350deaf7ba50f25977496d94cfc49fec2affdbfb",
-  "decision": "BRANCH_ACCEPT",
+  "phase": "phase-2-integrated-verification",
+  "reviewed_branch": "main",
+  "reviewed_commit": "3574ba1806fe19a6f455a369ba7556322d7eba9b",
+  "decision": "ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --name-status 350deaf7ba50f25977496d94cfc49fec2affdbfb 5a076c75279061cbb8b519be450282102e070bea && git merge-tree --write-tree origin/main 5a076c75279061cbb8b519be450282102e070bea",
+      "command": "git diff stage-3-final 3574ba1806fe19a6f455a369ba7556322d7eba9b -- stage-1 stage-2 stage-3 && git ls-tree / external URL / seat byte-identity checks",
       "exit_code": 0,
-      "summary": "Clean 3-file diff strictly within builder-core ownership (stage-4/app/storage.py +7/-1, stage-4/tests_unit/test_known_diff.py +80, stages/stage-4/status/builder-core.md +1/-1); zero diff in stage-1/2/3/ vs stage-3-final; zero symlinks/submodules/nested .git; py_compile clean; MERGE_CLEAN_OK against origin/main (9e9ce97d4b3f935c5ab3767e3fea48f83780f9ec)."
+      "summary": "PRIOR_STAGES_FROZEN_OK (zero diff in stage-1/, stage-2/, stage-3/ vs stage-3-final); 0 symlinks, submodules, or nested .git; ZERO_EXTERNAL_URLS_OK across stage-4/app/; ALL_SEAT_FILES_BYTE_IDENTICAL_ON_MAIN_OK vs accepted commits (builder-core @ 5a076c75, builder-ui @ d06095b9, optimizer @ 752e37bd, tester @ 006989f5)."
     },
     {
-      "command": "Mathematical soundness audit of View.__init__ timeline reuse (stage-4/app/storage.py) + parse_known / import_data floor checks",
+      "command": "python3 mandates/tools/check_stage.py --harness-dir /home/factory/starfield-buildathon-2026 --python /home/factory/starfield-buildathon-2026/.venv/bin/python --track exposure --repo <detached-3574ba18> --stage 4 --mode isolated --out /tmp/p2-check-stage4-3574ba18",
       "exit_code": 0,
-      "summary": "Verified airtight: parse_known enforces as_of <= known <= max_day and known >= min_known_day; L = bisect_right(prefix_max, known) + 1 guarantees all non-scan timeline events (publish/amend/withdraw) accepted at seq >= L have day > known >= D, so only late scans with sd <= D and seq >= L can alter exposure intervals visible at end of day D; advisory_at(aid, D, L), dep_attrs, dep_scans (last_scan_day/packages), exploited_day, and _acceptances() all retain exact L cutoffs; v1/v2/v3/v4 import replay and min_known_day floors remain intact."
+      "summary": "stage 1: pass (8/8, 0 leaks, 0 fabrications); stage 2: pass (12/12, upgrade source stage-1); stage 3: pass (6/6, upgrade source stage-2); stage 4: pass (6/6, upgrade source stage-3); highest_contiguous: 4; claimed_stage: 4; share: 1.0; overshoot: null."
     },
     {
-      "command": "Docker tests_unit (15 tests) standalone on 5a076c75 and on merged origin/main (9e9ce97) + 5a076c75",
+      "command": "Fresh Docker build from stage-4/Dockerfile + offline (--network none, PORT=8089, DATA_DIR=/data, API_KEY) health check + Docker tests_unit (15) + Docker tests_queries (164)",
       "exit_code": 0,
-      "summary": "Standalone 5a076c75: 15/15 OK in 4.598s (test_known_diff OK; test_scale: /summary 30ms, /exposures?limit=500 35ms, /summary?as_of=45 85ms, /summary?as_of=30&known=60 74ms, /exposures?as_of=40&known=80&limit=500 75ms, /summary?as_of=88&known=89 77ms). Merged origin/main (9e9ce97) + 5a076c75: 15/15 OK in 4.611s (test_scale: /summary?as_of=30&known=60 76ms, /exposures?as_of=40&known=80&limit=500 70ms; ~7x faster than pre-change 555ms/493ms)."
+      "summary": "OFFLINE_HEALTH_OK 200 {\"status\":\"ok\"}; tests_unit: 15/15 OK in 4.602s (test_known_diff OK; test_scale: /summary 32ms, /exposures?limit=500 38ms, /summary?as_of=45 104ms, /summary?as_of=30&known=60 73ms, /exposures?as_of=40&known=80&limit=500 74ms, /summary?as_of=88&known=89 78ms); tests_queries: 164 passed in 16.87s."
     },
     {
-      "command": "Independent 4-ecosystem differential fuzz on 5a076c75 inside Docker (exposures + deployments + summary vs from-scratch prefix replay)",
+      "command": "Live Stage 4 container (/data volume) + mandates/tools/crash_parallel_probe.py parallel (50c/250req) + 50c auth /summary?as_of=5&known=6 + SIGKILL restart persistence",
       "exit_code": 0,
-      "summary": "INDEPENDENT_4ECO_DIFF_FUZZ_OK: 300/300 full exposures+deployments+summary comparisons matched across plain/wren/heron/crane with multi-package deployments, late scans crossing D and D+1 at seq>=L, amendments (ranges and severity), withdrawals, late since exploits, acceptances, and deployment changes."
+      "summary": "crash_parallel_probe parallel: 250/250 HTTP 200, 0 errors, elapsed=0.289s, p50=27.67ms, p95=49.33ms, p99=55.08ms, max=61.83ms. Auth 50c /summary?as_of=5&known=6 (200 reqs): 200/200 HTTP 200, p50=22.7ms, p99=55.6ms, max=65.0ms. SIGKILL_STAGE4_PERSISTENCE_OK (amended_day=5, severity=95, accepted_until=20, late scan, and bitemporal summary preserved)."
     },
     {
-      "command": "Live HTTP stage-4/bench/read_latency.py --seed 201 --size large on merged origin/main (9e9ce97) + 5a076c75 inside Docker",
+      "command": "Live Stage 1/2/3/4 Docker containers + df-harness-runner pytest -v stage-4/tests_blackbox --base-url :18084 --stage1-url :18081 --stage2-url :18082 --stage3-url :18083 --restart-cmd <SIGKILL+start p2-s4>",
       "exit_code": 0,
-      "summary": "All historical reads well below 1.0s limit on 180-day/300-deployment/600-advisory large quarter: worst read 0.118s (/summary as_of=10&known=178), next 0.115s (/summary as_of=90&known=129), worst /exposures 0.071s (as_of=10&known=157), POST /plans p99 0.416s."
+      "summary": "60 passed, 0 failed, 0 skipped in 18.52s — covering all 34 Stage 4 requirements (REQ-S4-001..015, R4-001..019), Stage 1/2/3->4 live upgrades & floors, Stage 4 export/import roundtrip, crash_parallel_probe restart (state_preserved=true), 50-way concurrency, and Playwright desktop/mobile UI checks."
+    },
+    {
+      "command": "stage-4/bench/check_rules.py 20000 + results.json params verification + live Docker HTTP world_4.audit(days='all') across all 4 profiles + live Docker HTTP stage-4/bench/read_latency.py --seed 201 --size large",
+      "exit_code": 0,
+      "summary": "check_rules.py: 20000 random worlds (4020 with upgrades), 0 Rule 3/4 violations. results.json params == planner.DEFAULT (tune mean 0.4527, held mean 0.4018). Live HTTP world_4.audit(days='all') across all 4 profiles (small s301): standard (loss=1390257, slowest=0.0573s), shared (loss=5008513, slowest=0.0518s), staggered (loss=5281795, slowest=0.0703s), interrupted (loss=6763894, slowest=0.0659s) — 4/4 exact loss match & audit=ok. Live HTTP read_latency.py --seed 201 --size large (180d/300d/600a): worst read 0.134s (/summary as_of=90&known=108), worst /exposures 0.133s, POST /plans p99 0.393s (all << 1.0s limit)."
     }
   ],
   "ui_check": {
-    "status": "not_applicable",
-    "notes": "Core storage/test-only branch; dashboard.py and static/ untouched."
+    "status": "pass",
+    "notes": "Verified live in headless Chromium via Playwright against integrated Stage 4 container (3574ba18) at desktop (1440x900) and mobile (375x812): 0 external requests, 0 console/page errors, 0 horizontal overflow, ops token gating, ecosystem filter + refresh persistence, 50-row cap, via column, 'Accepted until' column, and accurate Stage 4 summary risk/overdue suppression for accepted exposures, amendments, and late scans."
   },
   "issues": []
 }
