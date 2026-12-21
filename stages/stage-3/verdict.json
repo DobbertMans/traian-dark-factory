@@ -1,21 +1,26 @@
 {
   "stage": "stage-3",
   "phase": "phase-1-branch-review",
-  "reviewed_branch": "seat/tester",
-  "reviewed_commit": "42d7dab96c1d25b46b8f9f8fcb1bdf1e8caaf8f5",
+  "reviewed_branch": "seat/builder-ui",
+  "reviewed_commit": "81b6e5ba0176676b46a2485805a3fa3956c12efd",
   "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff 6c59b3ace75ccbc87d189a0f04479720db094423..42d7dab96c1d25b46b8f9f8fcb1bdf1e8caaf8f5 -- stage-3/tests_blackbox && git diff --stat dc44aa61fcae1e7da09454718dac0e7ffaeaf4d0..42d7dab96c1d25b46b8f9f8fcb1bdf1e8caaf8f5 && py_compile && NO_APP_IMPORTS && pytest --collect-only",
+      "command": "git diff --stat a9e22677cbafd14861d7662d87686fb7065e2064..81b6e5ba0176676b46a2485805a3fa3956c12efd && ZERO_EXTERNAL_URLS check + stage-3/app/queries.py & storage.py audit",
       "exit_code": 0,
-      "output": "9 files changed (only stage-3/tests_blackbox/ and stages/stage-3/status/tester.md; stage-1/, stage-2/, stage-3/app/ untouched; mode 100644). Verified crane invalid syntax assertion fixed ('1.0.dev0' -> '1!1.0'); PY_COMPILE_OK; NO_APP_IMPORTS_OK; 45 tests collected in 0.39s."
+      "output": "8 files changed (stage-3/app/dashboard.py, stage-3/app/static/dashboard.{css,js}, stage-3/tests_queries/{conftest,test_queries,test_as_of,test_via}.py, stages/stage-3/status/builder-ui.md; mode 100644; stage-1/, stage-2/, and all other stage-3/app/ modules untouched). ZERO_EXTERNAL_URLS_OK. Audited queries.py & storage.py: as_of checked strictly after deployment_id (404), limit, after, and ecosystem; strict ASCII non-negative integer parsing (rejects leading zeros/spaces/floats/negatives/>max_day/<min_as_of_day); via uses running same-ecosystem edges regardless of range satisfaction, deduplicated & sorted, [] on pure cycles."
     },
     {
-      "command": "Live execution of seat/tester @ 42d7dab9 against built Stage 1, Stage 2, and Stage 3 (main @ a9e22677) Docker containers with --restart-cmd SIGKILL, --stage2-url, and --stage1-url",
+      "command": "docker build stage-3 (seat/builder-ui @ 81b6e5ba) && docker run --rm -v <stage-3>:/src:ro -w /src s3-ui-img sh -c 'pip install -q pytest httpx && pytest -q -o cache_dir=/tmp/pcache tests_queries'",
       "exit_code": 0,
-      "output": "45 passed in 14.78s (0 failed, 0 skipped), covering all 33 merged Stage 3 clauses including requires/via, Rule 3/4 co-upgrades + slot sharing, as_of time-travel, Stage 2->3 and Stage 1->3 upgrades, SIGKILL restart persistence, and Playwright dashboard viewports."
+      "output": "132 passed, 3 warnings in 13.96s (test_queries.py, test_as_of.py, test_via.py)."
+    },
+    {
+      "command": "Headless Playwright verification (verify_ui_s2.py + verify_ui_s3_via.py) against live s3-ui-img container at desktop (1440x900) and mobile (375x812) viewports",
+      "exit_code": 0,
+      "output": "UI_OK desktop (1440x900): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; UI_OK mobile (375x812): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; UI_S3_VIA_OK desktop (1440x900): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; UI_S3_VIA_OK mobile (375x812): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0. Verified Stage 2 data-testid contract intact (pre-login, bad/non-ops tokens, summary stats, 50-row cap/order, ecosystem filter, refresh, re-auth clear) plus Stage 3 'Brought in by' header and .cell-via rendering ('api, worker', 'none', 'solo') safely via textContent."
     }
   ],
-  "ui_check": "not_applicable (black-box test suite branch review; Playwright dashboard viewport test inside suite passed live)",
+  "ui_check": "PASS — verified headless Chromium Playwright at 1440x900 (desktop) and 375x812 (mobile): 0px horizontal overflow, 0 external network requests, 0 console errors, 0 page errors, full Stage 2 data-testid contract intact, and Stage 3 'Brought in by' (.cell-via) renders multi-root, cycle ('none'), and solo top-level entries cleanly.",
   "issues": []
 }
