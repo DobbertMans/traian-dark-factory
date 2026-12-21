@@ -1,45 +1,25 @@
 {
   "stage": "stage-4",
   "phase": "phase-1-branch-review",
-  "seat": "builder-ui",
-  "reviewed_commit": "d06095b9f512b792bc39115a497c5843fb5dee38",
+  "seat": "tester",
+  "reviewed_commit": "006989f53968ed1c0870a39d73b348ca19a61f1d",
   "base_main_commit": "4b23cacf60d07dfe81767990d2f734de2e257929",
   "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --name-status 4b23cacf60d07dfe81767990d2f734de2e257929 d06095b9f512b792bc39115a497c5843fb5dee38",
+      "command": "git diff --name-status 4b23cacf60d07dfe81767990d2f734de2e257929 006989f53968ed1c0870a39d73b348ca19a61f1d",
       "exit_code": 0,
-      "summary": "8 files changed strictly within builder-ui ownership (stage-4/app/dashboard.py, stage-4/app/static/dashboard.{css,js}, stage-4/tests_queries/{conftest,test_as_of,test_queries,test_stage4}.py, stages/stage-4/status/builder-ui.md); zero diff in stage-1/, stage-2/, stage-3/ vs stage-3-final; zero symlinks, submodules, or nested .git directories."
+      "summary": "8 files changed strictly within tester ownership (stage-4/tests_blackbox/{conftest,test_contract_auth_validation,test_idempotency_transfer_concurrency,test_amendments_withdrawals_exploits,test_late_scans_and_known,test_acceptances_and_stage4_plans,test_stage3_upgrade_persistence_and_dashboard}.py, stages/stage-4/status/tester.md); zero diff in stage-1/, stage-2/, stage-3/ vs stage-3-final; zero symlinks, submodules, or nested .git directories; ZERO app/ imports (strictly black-box)."
     },
     {
-      "command": "docker build -q -t exposure-s4-bui-p1 stage-4 && pytest -q tests_queries/",
+      "command": "pytest -q /repo/stage-4/tests_blackbox --base-url http://127.0.0.1:18104 --stage1-url http://127.0.0.1:18101 --stage2-url http://127.0.0.1:18102 --stage3-url http://127.0.0.1:18103 --restart-cmd \"docker kill -s KILL rt-s4 && docker start rt-s4\" (inside df-harness-runner with Playwright)",
       "exit_code": 0,
-      "summary": "164 passed in 16.85s (full Stage 1-4 query coverage including amendments, withdrawals, late exploits since, late scans, known bitemporal reads & validation precedence, accepted risk, and restart persistence)."
-    },
-    {
-      "command": "Playwright headless Chromium against live stage-4 container GET /dashboard at desktop (1440x900) and mobile (375x812)",
-      "exit_code": 0,
-      "summary": "PLAYWRIGHT_DESKTOP_OK (overflow=0, ext=0, failed=0, console=0, page=0, headers=8) and PLAYWRIGHT_MOBILE_OK (overflow=0, ext=0, failed=0, console=0, page=0, headers=8); verified Accepted until column (50 vs none), via rendering, withdrawn advisory hidden, accepted exposure state=open & overdue=0, all Stage 2/3 data-testid attributes preserved, non-ops token gating, and ecosystem filter + refresh persistence."
+      "summary": "60 passed, 0 skipped, 0 failed in 17.93s against live Stage 1/2/3/4 Docker containers (including all 4 SIGKILL crash_parallel_probe restart tests, live Stage 1->4 / 2->4 / 3->4 upgrade floor tests, Stage 4 Rule 3/Rule 4 black-box verifier, and both Playwright desktop/mobile UI tests)."
     }
   ],
   "ui_check": {
     "status": "pass",
-    "desktop_1440x900": {
-      "overflow_px": 0,
-      "external_requests": 0,
-      "failed_requests": 0,
-      "console_errors": 0,
-      "page_errors": 0,
-      "accepted_until_rendered": true
-    },
-    "mobile_375x812": {
-      "overflow_px": 0,
-      "external_requests": 0,
-      "failed_requests": 0,
-      "console_errors": 0,
-      "page_errors": 0,
-      "accepted_until_rendered": true
-    }
+    "notes": "Both Playwright black-box dashboard tests (test_dashboard_browser_ui_flow_and_viewports and test_stage4_dashboard_reflects_accepted_risk_amendments_and_late_scans) executed and passed at 1440x900 and 375x812 with zero skips."
   },
   "issues": []
 }
