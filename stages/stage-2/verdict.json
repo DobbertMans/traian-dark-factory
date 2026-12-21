@@ -1,26 +1,31 @@
 {
   "stage": "stage-2",
   "phase": "phase-1-branch-review",
-  "reviewed_branch": "seat/builder-ui",
-  "reviewed_commit": "6c230e7cf1b203b8fb918265b53200381bd8cc18",
+  "reviewed_branch": "seat/optimizer",
+  "reviewed_commit": "a97fefed262f40935ad9e96b405508fc7a631d5d",
   "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --stat 8892d0adf96ddc17a6b421c7127e54089babcbcc..6c230e7cf1b203b8fb918265b53200381bd8cc18 && check file modes & external URLs",
+      "command": "git diff --stat --summary 8892d0adf96ddc17a6b421c7127e54089babcbcc..a97fefed262f40935ad9e96b405508fc7a631d5d && python3 -m py_compile stage-2/app/planner.py stage-2/bench/*.py && python3 -m json.tool stage-2/bench/results.json >/dev/null",
       "exit_code": 0,
-      "output": "8 files changed (only stage-2/app/dashboard.py, stage-2/app/static/dashboard.{css,js}, stage-2/tests_queries/{conftest,test_dashboard_page,test_ecosystems,test_queries}.py, and stages/stage-2/status/builder-ui.md). MODES_OK; stage-1/ and all other stage-2/app/ files untouched; CSS_ZERO_EXTERNAL_URLS_OK; dashboard.py serves self-hosted /static/dashboard.{css,js}?v=<sha1> only with zero inline scripts and textContent-only DOM writes."
+      "output": "11 files changed (only stage-2/app/planner.py, stage-2/bench/, and stages/stage-2/status/optimizer.md; stage-1/ and all other stage-2/app/ modules untouched; mode 100644; pure stdlib heapq/math/dataclasses). COMPILE_AND_JSON_OK."
     },
     {
-      "command": "docker build -t exposure-s2-ui-review stage-2 && docker run --rm exposure-s2-ui-review pytest -v tests_queries",
+      "command": "python3 verify_opt_s2.py (independent Stage 2 mutations state-machine tests for Rule 4 Phase 2 shared-slot reproducer, Phase 1+2 shared-slot join, yank/freeze/slots=0, and state immutability)",
       "exit_code": 0,
-      "output": "84 passed, 4 warnings in 9.07s."
+      "output": "REPRODUCER_PHASE2_SHARED_OK: 3 upgrades, cost=2; PHASE1_PLUS_PHASE2_SHARED_OK: 3 upgrades, cost=2; YANK_FREEZE_SLOTS0_OK: 1 upgrade (d1 -> 1.0); state untouched."
     },
     {
-      "command": "Playwright live UI verification (verify_ui_s2.py) against Docker container serving 6c230e7cf1b203b8fb918265b53200381bd8cc18 on 127.0.0.1:18082 (60 open exposures across plain/heron/crane/wren)",
+      "command": "python3 stage-2/bench/check_rules.py && python3 stage-2/bench/stress.py",
       "exit_code": 0,
-      "output": "Verified pre-login hidden fleet, bad/non-ops token gating ('', 'nope', 'tok-t1', 'tok-feed', 'tok-scanner' -> dashboard-error visible & zero fleet visible), valid tok-ops load (exact plain-integer summary-* counts, 50-row cap matching API order, exact row -package/-version/-due/-state testids), 5-option exposures-ecosystem filter ('heron' -> 15 rows), dashboard-refresh preserving filter, and re-opening with non-ops token clearing/hiding fleet. UI_OK desktop (1440x900): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; UI_OK mobile (375x812): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0."
+      "output": "20000 random worlds: no rule 3/4 violation. Stress (11206 open exposures): slots=0 0.000s, slots=18 0.182s (1368 upgrades), slots=150 0.168s (4542 upgrades), slots=1000 0.178s (5415 upgrades)."
+    },
+    {
+      "command": "Independent audited 2-seed benchmark spot-check (spot_opt_s2.py using world_2 + world_2.audit vs committed stage-2/bench/results.json)",
+      "exit_code": 0,
+      "output": "SPOT_CHECK_OK default seed=101: base=53325461 cand=22891338 ratio=0.4293 max_plan=0.0101s audit=ok; SPOT_CHECK_OK default seed=102: base=53676761 cand=20063576 ratio=0.3738 max_plan=0.0099s audit=ok (exact match with results.json)."
     }
   ],
-  "ui_check": "passed at 1440x900 (desktop) and 375x812 (mobile): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; all required data-testid elements, pre-login/error gating, 5-option ecosystem filter, refresh filter persistence, 50-row cap/order, and self-hosted static assets verified.",
+  "ui_check": "not_applicable (planner & benchmark branch review)",
   "issues": []
 }
