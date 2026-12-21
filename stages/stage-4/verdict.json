@@ -1,43 +1,45 @@
 {
   "stage": "stage-4",
   "phase": "phase-1-branch-review",
-  "seat": "builder-core",
-  "reviewed_commit": "df025c55bd698699a787be631a24d963b74a8ad1",
+  "seat": "builder-ui",
+  "reviewed_commit": "d06095b9f512b792bc39115a497c5843fb5dee38",
   "base_main_commit": "4b23cacf60d07dfe81767990d2f734de2e257929",
-  "decision": "REJECT",
+  "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --name-status 4b23cacf60d07dfe81767990d2f734de2e257929 df025c55bd698699a787be631a24d963b74a8ad1",
+      "command": "git diff --name-status 4b23cacf60d07dfe81767990d2f734de2e257929 d06095b9f512b792bc39115a497c5843fb5dee38",
       "exit_code": 0,
-      "summary": "4 files changed strictly within builder-core ownership (stage-4/app/storage.py, stage-4/app/mutations.py, stage-4/tests_unit/test_scale.py, stages/stage-4/status/builder-core.md); zero diff in stage-1/2/3; zero symlinks/submodules."
+      "summary": "8 files changed strictly within builder-ui ownership (stage-4/app/dashboard.py, stage-4/app/static/dashboard.{css,js}, stage-4/tests_queries/{conftest,test_as_of,test_queries,test_stage4}.py, stages/stage-4/status/builder-ui.md); zero diff in stage-1/, stage-2/, stage-3/ vs stage-3-final; zero symlinks, submodules, or nested .git directories."
     },
     {
-      "command": "docker build -q -t exposure-s4-bc-opt stage-4 && python3 -m unittest discover -s tests_unit -t . -v",
-      "exit_code": 1,
-      "summary": "13/14 passed, 1 FAILED: tests_unit.test_scale.ScaleTest.test_historical_reads_under_budget -> AssertionError: 1.161553603997163 not less than 0.8 : slowest historical read 1.162s (reproduced on second run: 1.085s)."
+      "command": "docker build -q -t exposure-s4-bui-p1 stage-4 && pytest -q tests_queries/",
+      "exit_code": 0,
+      "summary": "164 passed in 16.85s (full Stage 1-4 query coverage including amendments, withdrawals, late exploits since, late scans, known bitemporal reads & validation precedence, accepted risk, and restart persistence)."
     },
     {
-      "command": "Per-query profiling of tests_unit/test_scale.py inside Docker (python:3.12-slim)",
+      "command": "Playwright headless Chromium against live stage-4 container GET /dashboard at desktop (1440x900) and mobile (375x812)",
       "exit_code": 0,
-      "summary": "/summary: 1075.8 ms (exceeds both 0.8s test assertion and 1.0s R4-001 request budget); /summary?as_of=30&known=60: 762.4 ms; /exposures?as_of=40&known=80&limit=500: 672.1 ms; /summary?as_of=45: 102.7 ms; /summary?as_of=88&known=89: 77.3 ms; /exposures?limit=500: 34.2 ms."
-    },
-    {
-      "command": "40-pair randomized differential cache fuzz test (interleaved mutations + as_of/known queries vs uncached prefix replay)",
-      "exit_code": 0,
-      "summary": "DIFFERENTIAL_CACHE_FUZZ_40_PAIRS_OK: all 4 caching optimizations (_acc_index, _ltimelines, newest<L shortcut, changed-package-only checks) are functionally sound with zero divergence."
+      "summary": "PLAYWRIGHT_DESKTOP_OK (overflow=0, ext=0, failed=0, console=0, page=0, headers=8) and PLAYWRIGHT_MOBILE_OK (overflow=0, ext=0, failed=0, console=0, page=0, headers=8); verified Accepted until column (50 vs none), via rendering, withdrawn advisory hidden, accepted exposure state=open & overdue=0, all Stage 2/3 data-testid attributes preserved, non-ops token gating, and ecosystem filter + refresh persistence."
     }
   ],
   "ui_check": {
-    "status": "deferred_to_phase_2",
-    "notes": "Phase 1 branch review of builder-core optimization pass."
-  },
-  "issues": [
-    {
-      "severity": "blocking",
-      "requirement": "R4-001 (<= 1s per-request latency budget) & stage-4/tests_unit/test_scale.py",
-      "location": "stage-4/app/storage.py:291-355 (State.timeline), stage-4/tests_unit/test_scale.py:49",
-      "evidence": "Running `python3 -m unittest discover -s tests_unit -t . -v` inside the built stage-4 Docker image fails reproducibly on `ScaleTest.test_historical_reads_under_budget`: `AssertionError: 1.161553603997163 not less than 0.8 : slowest historical read 1.162s` (second run: `1.085s`). Cold `/summary` takes `1075.8 ms` (> 1s budget) and cold `/summary?as_of=30&known=60` takes `762.4 ms` (and `/exposures?as_of=40&known=80&limit=500` takes `672.1 ms`).",
-      "root_cause_hint": "In State.timeline(did, L), for every deployment (300x), all ~570 advisory events across pks are appended, sorted, and checked individually even before the deployment's first scan (when cur is empty). Pre-computing initial advisory states before the deployment's first scan (or only merge-sorting advisory events after first_scan_moment) and avoiding redundant per-View sorting of adv_events will slash both cold /summary and cold as_of+known times well below 0.8s (and 1.0s at 180-day scale)."
+    "status": "pass",
+    "desktop_1440x900": {
+      "overflow_px": 0,
+      "external_requests": 0,
+      "failed_requests": 0,
+      "console_errors": 0,
+      "page_errors": 0,
+      "accepted_until_rendered": true
+    },
+    "mobile_375x812": {
+      "overflow_px": 0,
+      "external_requests": 0,
+      "failed_requests": 0,
+      "console_errors": 0,
+      "page_errors": 0,
+      "accepted_until_rendered": true
     }
-  ]
+  },
+  "issues": []
 }
