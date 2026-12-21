@@ -73,16 +73,25 @@ class _Base:
                         return False
         return True
 
+    def _acc_index(self) -> dict:
+        idx = self.__dict__.get("_acc_idx")
+        if idx is None or self.__dict__.get("_acc_n") != len(self.acceptances):
+            idx = {}
+            for seq, d, a, frm, until in self._acceptances():
+                idx.setdefault((d, a), []).append((seq, d, a, frm, until))
+            self.__dict__["_acc_idx"], self.__dict__["_acc_n"] = idx, len(self.acceptances)
+        return idx
+
     def accepted_until(self, dep_id: str, adv_id: str, day: int):
         best = None
-        for seq, d, a, frm, until in self._acceptances():
-            if d == dep_id and a == adv_id and frm <= day <= until:
+        for seq, d, a, frm, until in self._acc_index().get((dep_id, adv_id), ()):
+            if frm <= day <= until:
                 best = until if best is None else max(best, until)
         return best
 
     def acceptances_of(self, dep_id: str, adv_id: str) -> list:
         """[(from, until)] of the (visible) acceptances of that deployment and advisory."""
-        return [(f, u) for _, d, a, f, u in self._acceptances() if d == dep_id and a == adv_id]
+        return [(f, u) for _, _, _, f, u in self._acc_index().get((dep_id, adv_id), ())]
 
     def is_accepted(self, dep_id: str, adv_id: str, day: int) -> bool:
         return self.accepted_until(dep_id, adv_id, day) is not None
@@ -120,6 +129,7 @@ class View(_Base):
 
     def __init__(self, st: "State", day: int, limit) -> None:
         self._st, self.max_day, self._limit = st, day, limit
+        self.acceptances = st.acceptances
         for k in ("teams", "releases", "release_set", "release_text", "release_day", "yanked",
                   "release_requires", "release_requires_text", "adv_by_pkg", "freezes", "plans"):
             setattr(self, k, getattr(st, k))
@@ -216,6 +226,9 @@ class State(_Base):
         self.min_scan_day = 0
         self.min_known_day = 0
         self._timelines: dict = {}
+        self._ltimelines: dict = {}
+        self.pk_seq: dict = {}         # pk -> highest seq of an advisory event for it
+        self.dep_pkgs_ever: dict = {}  # did -> {pk ever scanned}
         self._dirty: set = set()
         self._now: Optional[View] = None
 
@@ -231,6 +244,7 @@ class State(_Base):
         return self.seq
 
     def touch_pkg(self, pk) -> None:
+        self.pk_seq[pk] = self.seq
         self._dirty |= self.pkg_ever.get(pk, set())
 
     def touch_dep(self, did) -> None:
@@ -277,6 +291,15 @@ class State(_Base):
         """[(aid, start(day, seq), end(day, seq)|None)] for the deployment."""
         if L == INF and did not in self._dirty and did in self._timelines:
             return self._timelines[did]
+        if L != INF:
+            # A limited timeline never changes later (new events only get higher seq).
+            hit = self._ltimelines.get((did, L))
+            if hit is not None:
+                return hit
+            newest = max([sc[1] for sc in self.dep_scans[did][-1:]] +
+                         [self.pk_seq.get(pk, 0) for pk in self.dep_pkgs_ever.get(did, ())] + [0])
+            if newest < L:
+                return self.timeline(did, INF)
         events = []
         pks = set()
         for day, seq, pk, _ in self.dep_scans[did]:
@@ -307,7 +330,7 @@ class State(_Base):
         for day, seq, kind, payload in events:
             m = (day, seq)
             if kind == 0:
-                touched = set(cur) | set(payload)
+                touched = {p for p in set(cur) | set(payload) if cur.get(p) != payload.get(p)}
                 cur = payload
                 for pk in touched:
                     for aid in self.adv_by_pkg.get(pk, ()):
@@ -328,6 +351,10 @@ class State(_Base):
         if L == INF:
             self._timelines[did] = out
             self._dirty.discard(did)
+        else:
+            if len(self._ltimelines) > 50000:
+                self._ltimelines.clear()
+            self._ltimelines[(did, L)] = out
         return out
 
     def _parse_day(self, raw, what):
