@@ -1,0 +1,179 @@
+{
+  "stage": "stage-4",
+  "track": "exposure",
+  "author": "reviewer",
+  "base_commit": "6ed95295c6d8aa234aa9dd2845e6edd7cf8d2d69",
+  "requirements": [
+    {
+      "id": "R4-001",
+      "section": "Stage 4 intro",
+      "category": "continuity",
+      "priority": "must",
+      "summary": "Stage 1-3 continuity, prior-stage freeze, and Stage 4 deliverable hygiene",
+      "details": "All requirements of Stage 1 (§1-§14), Stage 2 (ecosystems, version rules/equivalence/64-char limit, yanks, freezes, slot sharing, dashboard UI), and Stage 3 (release 'requires', 'via', simultaneous co-upgrade Rule 3, 'as_of') continue to apply unless modified by stage-4.md. Directories stage-1/, stage-2/, and stage-3/ are frozen at stage-3-final and must never be modified. Deliverable lives in stage-4/ with Dockerfile and RUN.md updated for stage-4, binds 0.0.0.0:$PORT (default 8080), runs completely offline at runtime (--network none, zero external hosts), preserves crash-safe disk persistence across abrupt SIGKILL restarts, handles 50 concurrent requests within latency budgets (<= 1s per request, <= 10s reset/import), and contains zero nested .git directories, symlinks, submodules, or credentials.",
+      "verification": "Run check_stage.py --track exposure --stage 4 --mode isolated, verify git diff stage-3-final -- stage-1 stage-2 stage-3 is empty, inspect repo hygiene/modes, and run crash_parallel_probe.py."
+    },
+    {
+      "id": "R4-002",
+      "section": "Amendments and withdrawals",
+      "category": "api_schema",
+      "priority": "must",
+      "summary": "POST /advisories/{advisory_id}/amendments endpoint, validation, idempotency, and partial updates",
+      "details": "POST /advisories/{advisory_id}/amendments requires 'feed' role (401/403 otherwise) and Idempotency-Key as in §12 (missing/empty -> 422, same key + same body -> verbatim replay, same key + different body -> 409 idempotency_conflict, 4xx errors not cached). Request body carries 'day' (non-negative int, >= highest accepted day or 409 stale_time) and at least one of 'ranges' and 'severity', each validated per §7 (ranges non-empty list of valid ranges in the advisory's ecosystem version order with introduced < fixed when both non-null; severity integer 1..100). Missing both 'ranges' and 'severity', extra/unknown keys, or invalid field types/values return 422 validation_failed. Unknown advisory_id returns 404 not_found. Amending a withdrawn advisory returns 409 withdrawn. On success returns 200 {\"advisory\": {...}} with updated 'ranges' and/or 'severity' (preserving the unamended field if only one was supplied) and 'amended_day' set to the amendment's day. Multiple amendments are permitted; 'amended_day' reflects the day of the last amendment.",
+      "verification": "Test feed auth, missing/replayed/conflicting Idempotency-Key, ranges-only amendment, severity-only amendment, both amended, neither provided (422), bad ranges/severity (422), unknown advisory (404), stale day (409 stale_time), withdrawn advisory (409 withdrawn), and sequential amendments updating amended_day."
+    },
+    {
+      "id": "R4-003",
+      "section": "Amendments and withdrawals",
+      "category": "api_schema",
+      "priority": "must",
+      "summary": "POST /advisories/{advisory_id}/withdrawal endpoint, validation, idempotency, and post-withdrawal lock",
+      "details": "POST /advisories/{advisory_id}/withdrawal requires 'feed' role (401/403 otherwise) and Idempotency-Key as in §12. Request body carries 'day' only (extra keys or missing/invalid day -> 422 validation_failed; day < highest accepted day -> 409 stale_time). Unknown advisory_id returns 404 not_found. On success returns 200 {\"advisory\": {...}} with 'withdrawn_day' set to 'day'. From the withdrawal moment onward, the advisory exposes nothing (all open exposures for that advisory close at the withdrawal moment, and future scans/releases do not open exposures to it). Any subsequent amendment (POST .../amendments), withdrawal (POST .../withdrawal), or exploit flag (POST .../exploited) on a withdrawn advisory returns 409 withdrawn.",
+      "verification": "Test feed auth, Idempotency-Key replay/conflict, extra body keys (422), stale day (409 stale_time), unknown advisory (404), exposure closure upon withdrawal, and 409 withdrawn on subsequent amend, withdraw, and exploit flag attempts (including flagging an already-exploited withdrawn advisory)."
+    },
+    {
+      "id": "R4-004",
+      "section": "Amendments and withdrawals",
+      "category": "api_schema",
+      "priority": "must",
+      "summary": "Advisory record schema always includes current ranges/severity, amended_day, and withdrawn_day",
+      "details": "Every advisory record returned by the API (POST /advisories, GET /advisories/{id}, POST /advisories/{id}/exploited, POST /advisories/{id}/amendments, POST /advisories/{id}/withdrawal) reflects its current 'ranges' and 'severity' (latest amended values or originally published values) and always includes 'amended_day' (integer day of last amendment, or null) and 'withdrawn_day' (integer day of withdrawal, or null).",
+      "verification": "Inspect advisory payloads across POST /advisories (both null), GET /advisories/{id}, POST .../amendments (amended_day updated, ranges/severity updated), POST .../exploited, and POST .../withdrawal (withdrawn_day updated while amended_day/ranges/severity remain preserved)."
+    },
+    {
+      "id": "R4-005",
+      "section": "Exploits found late",
+      "category": "api_schema",
+      "priority": "must",
+      "summary": "Optional 'since' on POST /advisories/{advisory_id}/exploited with validation and historical visibility",
+      "details": "POST /advisories/{advisory_id}/exploited (feed role) accepts an optional 'since' field in addition to 'day'. When provided, 'since' must be an integer with 0 <= since <= day; any non-integer (including null, bool, float, string), negative value, or value > day returns 422 validation_failed. If 'since' < advisory.published_day, returns 409 before_publication. If the advisory is withdrawn, returns 409 withdrawn; if already flagged exploited, returns 409 already_exploited; if unknown, 404 not_found; if day < highest_day, 409 stale_time. When valid, advisory.exploited_day becomes 'since' (or 'day' when 'since' is omitted, as in §7). In historical reads without 'known' (or with known >= flag day), an exposure is 'exploited' on day D iff exploited_day <= D; with 'known' < flag day (before the flag request was accepted), the advisory is not yet known to be exploited.",
+      "verification": "Test omitted since (exploited_day == day), valid since == published_day and since == day, since < 0 / since > day / null / bool / string (422), since < published_day (409 before_publication), withdrawn advisory (409 withdrawn), and GET /exposures & GET /summary with as_of before/at/after since both with and without known."
+    },
+    {
+      "id": "R4-006",
+      "section": "Exposures over time",
+      "category": "data_model",
+      "priority": "must",
+      "summary": "Moment-ordered timeline replay for deployments, advisories, and exposure opened_day",
+      "details": "All state-mutating requests are ordered by (day, accepted_order): ascending 'day', with same-day requests ordered by the sequence in which the service accepted them. At any moment m: (1) a deployment runs the packages reported by its last scan at or before m (or none); (2) an advisory has the 'ranges' and 'severity' of its last amendment at or before m, or its published values, and covers nothing before its publication moment or at/after its withdrawal moment; (3) an exposure of (deployment, advisory) runs across each maximal contiguous interval of moments where Rule 2 holds, with 'opened_day' equal to the 'day' of the interval's first moment. Widening amendments can open new exposures on already-running packages; narrowing amendments or withdrawals stop exposures; a subsequent widening amendment re-opening an exposure starts a new interval with the new opened_day; an amendment that leaves Rule 2 continuously holding preserves opened_day; late scans retroactively recompute exposure intervals and opened_day (potentially moving opened_day earlier, splitting an interval so the later run gets a newer opened_day, or creating/removing past exposures). An open exposure is one that holds now (at the latest moment).",
+      "verification": "Test widening/narrowing/re-widening amendments, same-day ordering of scans and amendments, withdrawal closing exposures, and late scans that (a) move opened_day earlier, (b) insert a patched scan splitting a run and moving current opened_day forward, and (c) create a closed historical exposure visible via as_of."
+    },
+    {
+      "id": "R4-007",
+      "section": "Exposures over time",
+      "category": "data_model",
+      "priority": "must",
+      "summary": "Dynamic Rule 5 fix_by and risk weight driven by advisory severity on the day read",
+      "details": "Rule 5 is restated: an exposure's 'fix_by' is its 'opened_day' plus the §9 SLA days (critical >=80: +7, high 50..79: +14, medium 20..49: +30, low 1..19: +90) corresponding to the advisory's 'severity' on the day read (the highest accepted 'day' for current queries, or 'as_of' for historical queries). Amending an advisory's severity moves 'fix_by' forward or backward for reads on or after the amendment day (which can immediately flip 'overdue' true or false) while leaving historical reads at earlier 'as_of' days governed by the earlier severity. Summary risk weights (§11) similarly use the advisory's severity and dynamic overdue/exploited status on the day read.",
+      "verification": "Open an exposure under severity 40 (+30d), amend to severity 85 (+7d) on day 12, then amend to severity 25 (+30d) on day 15; verify fix_by, overdue, and GET /summary risk on day 10 (as_of=10), day 12 (as_of=12), and day 15 (current and as_of=15)."
+    },
+    {
+      "id": "R4-008",
+      "section": "Late scans",
+      "category": "validation",
+      "priority": "must",
+      "summary": "Late scan 14-day window (409 stale_time beyond 14 days) while all other requests keep §3 day monotonicity",
+      "details": "POST /deployments/{deployment_id}/scans accepts a 'day' as low as (highest_accepted_day - 14) (inclusive, and >= 0, and >= imported max day after a Stage 3 import). Any scan with day < highest_accepted_day - 14 returns 409 stale_time. Negative day returns 422 validation_failed. Accepting a late scan with day < highest_accepted_day does NOT decrease highest_accepted_day. Every other request with 'day' (releases, yanks, advisories, amendments, withdrawals, exploited, freezes, changes, plans, acceptances) strictly keeps §3's rule: day < highest_accepted_day -> 409 stale_time.",
+      "verification": "Advance highest_day to 20; verify scan at day 6 succeeds (200) and highest_day stays 20, scan at day 5 fails with 409 stale_time, and every non-scan endpoint at day 19 fails with 409 stale_time."
+    },
+    {
+      "id": "R4-009",
+      "section": "Late scans",
+      "category": "data_model",
+      "priority": "must",
+      "summary": "Late scan temporal scoping, last_scan_day semantics, and retroactive as_of visibility",
+      "details": "A late scan whose 'day' is lower than an existing scan of the same deployment changes what that deployment runs ONLY from the late scan's moment until the later scan's moment (leaving current packages from the later scan intact). If no later scan exists for that deployment, the late scan defines what the deployment runs from its moment through the present. 'last_scan_day' on a deployment is always the highest 'day' among the deployment's scans (or among scans with day <= as_of for GET /deployments/{id}?as_of=D, or null if none). Historical reads without 'known' ('Reading the past') reflect each day as it is known now, including changes caused by late scans received afterwards (affecting running packages, last_scan_day, open exposures, opened_day, version, via, and summary risk).",
+      "verification": "Scan d1 on day 10 (safe), then submit late scan on day 4 (vulnerable) when highest_day=12: verify current GET /deployments/d1 still shows day-10 packages and last_scan_day=10, while GET /deployments/d1?as_of=6 shows day-4 packages and last_scan_day=4, and GET /exposures?as_of=6 shows the retroactive exposure. Also test late scan on a deployment with no newer scan updating current state and last_scan_day."
+    },
+    {
+      "id": "R4-010",
+      "section": "Reading what was known",
+      "category": "validation",
+      "priority": "must",
+      "summary": "'known' query parameter validation and precedence on GET /exposures and GET /summary",
+      "details": "GET /exposures and GET /summary accept an optional 'known' query parameter together with 'as_of'. 'known' must be an integer satisfying as_of <= known <= highest_accepted_day (and >= imported max day after a Stage 3 import). Passing 'known' without 'as_of', or passing a non-integer, float, empty string, negative value, known < as_of, or known > highest_accepted_day returns 422 validation_failed. Validation of 'known' occurs strictly AFTER 'as_of' (on GET /exposures: auth -> limit -> after -> as_of -> known; on GET /summary: auth -> as_of -> known).",
+      "verification": "Test known without as_of (422), known < as_of (422), known > highest_day (422), non-int/empty/float known (422), invalid as_of + invalid known failing on as_of, invalid limit/after + invalid known failing on limit/after, and valid as_of == known and known == highest_day (200) on both GET /exposures and GET /summary."
+    },
+    {
+      "id": "R4-011",
+      "section": "Reading what was known",
+      "category": "queries",
+      "priority": "must",
+      "summary": "Exact epistemic cutoff semantics for 'known' on GET /exposures and GET /summary",
+      "details": "With as_of=A and known=K, GET /exposures and GET /summary evaluate day A as if the ONLY requests ever made were those accepted BEFORE the service first accepted any request with 'day' > K (including day-advancing requests such as POST /plans). Consequently: (1) late scans accepted AFTER the first accepted request with day > K are excluded even if the late scan's own day <= K; (2) late scans accepted BEFORE the first request with day > K ARE included; (3) late exploit flags ('since' <= A) accepted on a day > K are excluded; (4) amendments, withdrawals, and acceptances accepted on days > K are excluded; (5) omitting 'known' is equivalent to known == highest_accepted_day. Authentication and team scoping always use the service's current active tokens.",
+      "verification": "Sequence: day 5 scan -> day 10 scan -> day 12 request (including testing POST /plans as the first day > 10 request) -> late scan for day 7 -> day 15 exploited flag with since=6. Verify GET /exposures and GET /summary at (as_of=7, known=10) exclude both the late scan and late exploit, at (as_of=7, known=12) include the late scan (if accepted before day 15) and exclude the late exploit, and at (as_of=7, no known) include both. Verify team scoping and pagination/filters with known."
+    },
+    {
+      "id": "R4-012",
+      "section": "Accepted risk",
+      "category": "api_schema",
+      "priority": "must",
+      "summary": "POST /acceptances endpoint auth, validation, team isolation, exposure check, and idempotency",
+      "details": "POST /acceptances accepts callers with role 'team' (for their own deployments only) or 'ops' (any deployment); 'feed'/'scanner' -> 403 forbidden, unauthenticated -> 401 unauthorized. Requires Idempotency-Key per §12 (missing/empty -> 422, matching replay -> exact 201 response, mismatch -> 409 idempotency_conflict, 4xx not cached). Body requires exact keys {\"deployment_id\", \"advisory_id\", \"until\", \"day\"} where 'day' and 'until' are non-negative integers with until >= day (any violation, extra/missing keys, wrong types -> 422 validation_failed). Unknown deployment_id, or another team's deployment when called by a team token, returns 404 not_found (never leaking whether a foreign deployment exists or is exposed). If the deployment has no currently open exposure to advisory_id (including unknown or withdrawn advisory, or closed exposure), returns 409 not_exposed. If day < highest_accepted_day, returns 409 stale_time. On success returns 201 {\"acceptance\": {\"deployment_id\": ..., \"advisory_id\": ..., \"from\": day, \"until\": until}}.",
+      "verification": "Test ops and own-team 201, foreign-team 404 (both exposed and unexposed foreign deployments), unknown deployment 404, feed/scanner 403, unexposed/unknown/withdrawn advisory 409 not_exposed, until < day 422, until == day 201, stale day 409 stale_time, and Idempotency-Key replay and conflict."
+    },
+    {
+      "id": "R4-013",
+      "section": "Accepted risk",
+      "category": "data_model",
+      "priority": "must",
+      "summary": "Exposure 'accepted_until' field, inclusive interval coverage, overlapping acceptances, and zero weight/non-overdue semantics",
+      "details": "An exposure is accepted on day D iff at least one acceptance for its (deployment_id, advisory_id) satisfies from <= D <= until (inclusive on both endpoints). Every exposure record returned by GET /exposures always carries 'accepted_until': the maximum 'until' among all acceptances covering the day read (highest_day or as_of, subject to 'known' cutoff), or null if none cover that day. On any day an exposure is accepted: (1) 'overdue' is false (even if day_read > fix_by, and GET /exposures?overdue=true excludes it); (2) its §11 risk weight in GET /summary is 0 (and it does not contribute to overdue count, while remaining an open exposure). Once day_read > accepted_until, 'accepted_until' becomes null and normal overdue and §11 risk weight resume.",
+      "verification": "Create exposure, accept [12..40], add overlapping acceptance [20..30] and later [25..50]; verify accepted_until on days 11 (null), 12 (40), 22 (40), 30 (50), 50 (50), 51 (null); verify overdue=false and summary risk weight=0 when day > fix_by while accepted, and overdue=true + non-zero risk on day 51; verify behavior under as_of and known."
+    },
+    {
+      "id": "R4-014",
+      "section": "Accepted risk",
+      "category": "planning",
+      "priority": "must",
+      "summary": "Plan Rule 4 excludes accepted exposures on the plan's day; Stage 4 starting policy",
+      "details": "Rule 4 in POST /plans does not count any open exposure that is accepted on the plan's 'day' (from <= day <= until): a plan may leave slots unused when no unaccepted open exposure can be closed by a Rule-3-valid single-deployment upgrade set within the remaining slots. Upgrading an accepted exposure is still permitted by Rule 3 if valid (e.g., as a co-upgrade or proactive fix), but is not required by Rule 4. The Stage 4 starting policy is the Stage 3 starting policy with every open exposure accepted on the plan's day left off the walk list.",
+      "verification": "Create deployment with only an accepted exposure on day D: verify POST /plans with slots=1 may return empty upgrades [] without violating Rule 4. When day advances to until+1 (unaccepted), POST /plans with slots=1 must close it. Verify unaccepted exposures still satisfy Rule 4 even when accepted exposures also exist."
+    },
+    {
+      "id": "R4-015",
+      "section": "Upgrades that fail",
+      "category": "data_model",
+      "priority": "must",
+      "summary": "Failed plan upgrades leave deployment state unchanged until scanner reports an actual change",
+      "details": "POST /plans never mutates what packages any deployment runs (read-only on fleet state apart from advancing highest_accepted_day and recording the day-advance sequence for 'known'). If a team fails to carry out a planned upgrade, the deployment continues running its previously scanned packages, exposures remain open, and subsequent scans/plans reflect the observed deployment state accurately.",
+      "verification": "Request POST /plans returning an upgrade for d1, do NOT scan a new version (or scan unchanged packages), advance day, verify d1 packages and exposures are unchanged and subsequent POST /plans re-plans appropriately."
+    },
+    {
+      "id": "R4-016",
+      "section": "Upgrades",
+      "category": "upgrade",
+      "priority": "must",
+      "summary": "Stage 3 -> Stage 4 POST /_test/import compatibility, verbatim idempotency, and late-scan / 'known' day floors",
+      "details": "POST /_test/import accepts documents exported by the Stage 3 service (exposure-export-v3), Stage 4 exports (exposure-export-v4), and preserves prior Stage 2/1 export compatibility (rejecting malformed exports with 422 without corrupting existing state). On importing a Stage 3 export whose highest recorded day is H_imp: (1) all advisories have amended_day=null and withdrawn_day=null; (2) there are no acceptances (accepted_until=null); (3) the quarter continues from where the export left off; (4) any Idempotency-Key completed before the export replays the exact verbatim status and body recorded before export; (5) any subsequent scan with day < H_imp returns 409 stale_time (even if within 14 days of highest_day); (6) 'known' on GET /exposures and GET /summary must satisfy known >= H_imp (any known < H_imp returns 422 validation_failed, while as_of < H_imp remains valid down to the imported Stage 3 min_as_of_day). A subsequent POST /_test/reset clears all floors back to 0.",
+      "verification": "Run live Stage 3 container through releases/requires/scans/advisories/plans/idempotency up to day H, export from Stage 3, import into Stage 4: verify verbatim idempotency replay, amended_day/withdrawn_day/accepted_until all null, scan at H-1 -> 409 stale_time, scan at H -> 200, advance to H+5 -> scan at H-1 still 409 stale_time while scan at H succeeds, known=H-1 -> 422 while as_of=H-2&known=H -> 200, and POST /_test/reset restores floors to 0."
+    },
+    {
+      "id": "R4-017",
+      "section": "Persistence & Transfer",
+      "category": "reliability",
+      "priority": "must",
+      "summary": "Crash-safe disk persistence (SIGKILL) and Stage 4 export/import roundtrip for all Stage 4 state",
+      "details": "All Stage 4 state — full (day, seq)-ordered history of scans (including late scans), advisories, amendments, withdrawals, late-exploited ('since'), acceptances, releases/requires, yanks, freezes, changes, day-advancing plan markers (for 'known' cutoffs), imported floors (min_as_of_day and min_known_day/min_late_scan_day), and verbatim idempotency records — persists durably across abrupt SIGKILL restarts and across Stage 4 GET /_test/export -> POST /_test/import roundtrips.",
+      "verification": "Seed all Stage 4 features (amendment, withdrawal, late exploit with since, late scan, acceptance, post-Stage-3 import floor), run crash_parallel_probe.py restart with docker kill -s KILL && docker start, and perform Stage 4 export -> reset -> import; verify identical responses for current, as_of, known, and idempotency queries."
+    },
+    {
+      "id": "R4-018",
+      "section": "Dashboard UI",
+      "category": "ui",
+      "priority": "must",
+      "summary": "Stage 2/3 GET /dashboard UI contract preserved cleanly in Stage 4",
+      "details": "GET /dashboard continues to satisfy all Stage 2/3 UI requirements: unauthenticated HTML shell, zero external network requests/CDNs, self-hosted static assets, pre-login hidden fleet, bad/non-ops token error gating, tok-ops fleet view with exact data-testid attributes, 5-option ecosystem filter, refresh filter persistence, 50-row cap and API ordering, displaying Stage 4 exposures accurately (including accepted exposures and amended/withdrawn state), with zero overflow/console/page errors at both 375x812 (mobile) and 1440x900 (desktop).",
+      "verification": "Headless Playwright check against live Stage 4 Docker container at 375x812 and 1440x900 viewports verifying all data-testid controls, token gating, Stage 4 exposure data rendering, 0px overflow, 0 external requests, and 0 console/page errors."
+    },
+    {
+      "id": "R4-019",
+      "section": "Optimization & Benchmarks",
+      "category": "performance",
+      "priority": "must",
+      "summary": "Stage 4 planner obeying Rules 1-4 across all world_4.PROFILES with improved held-out loss and latency << 1s",
+      "details": "stage-4/app/planner.py must be pure read-only on fleet state, strictly obey Stage 4 Rules 1-4 (bidirectional release requirements, simultaneous co-upgrades, non-plain slot sharing, yanks, freezes, windows, and Rule 4 excluding exposures accepted on 'day', while handling amended severities, withdrawals, late scans, and failed upgrades), stay well within latency budgets (plan p99 << 1s, max request <= 1s), and demonstrate substantial loss reduction over the Stage 4 starting policy across >= 5 tuning seeds and >= 5 held-out seeds on EVERY profile in world_4.PROFILES, passing world_4.audit cleanly with reproducible stage-4/bench/results.json.",
+      "verification": "Independent Rule 3 & Rule 4 verification (including accepted exposures, co-upgrades, shared slots, yanks, freezes, dynamic severity fix_by), stress/latency test, and live HTTP world_4.py + world_4.audit(days='all') spot-checks across profiles matching stage-4/bench/results.json."
+    }
+  ]
+}
