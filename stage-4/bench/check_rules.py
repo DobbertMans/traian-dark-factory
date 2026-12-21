@@ -48,8 +48,20 @@ def world(rng):
             for aid in by_pkg[p]:
                 if advisories[aid].covers(v):
                     exposures[(f"d{d}", aid)] = rng.randrange(0, 10)
+    for aid, a in advisories.items():
+        if rng.random() < 0.1:
+            a.withdrawn = True
+    exposures = {k: v for k, v in exposures.items() if not advisories[k[1]].withdrawn}
+    accepted = {k: rng.randrange(0, 20) for k in exposures if rng.random() < 0.3}
+    team = {d: f"t{rng.randrange(3)}" for d in deps}
+    history = []
+    for _ in range(rng.randint(0, 8)):
+        d = rng.choice(sorted(deps))
+        p = rng.choice(pkgs)
+        history.append((rng.randrange(0, 14), d, p, rng.choice(releases[p])))
     return View(deployments=deps, releases=releases, text=text, yanked=yanked, advisories=advisories,
-                by_package=by_pkg, exposures=exposures, frozen=frozen, needs=needs)
+                by_package=by_pkg, exposures=exposures, frozen=frozen, needs=needs, accepted=accepted,
+                team=team, history=history)
 
 
 def holds(v, lo, hi):
@@ -102,6 +114,8 @@ def verify(view, day, slots, out):
         return
     for (d, aid) in view.exposures:
         a = view.advisories[aid]
+        if a.withdrawn or view.accepted.get((d, aid), -1) >= day:
+            continue
         crit, windows, packages = view.deployments[d]
         pk = a.package
         if day % 7 not in windows or any(f <= day <= x for f, x in view.frozen.get(d, ())):

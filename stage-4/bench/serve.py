@@ -10,7 +10,7 @@ os.environ["DATA_DIR"] = data_dir
 if "--baseline" in sys.argv:
     import app.planner as pl
     import baseline
-    pl.build_plan = lambda state, day, slots: baseline.baseline(pl.view_of(state), day, slots)
+    pl.build_plan = lambda state, day, slots: baseline.baseline(pl.view_of(state, day), day, slots)
 import uvicorn  # noqa: E402
 from app.main import app  # noqa: E402
 

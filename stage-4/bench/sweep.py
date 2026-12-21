@@ -1,4 +1,4 @@
-"""Planner vs the stage-3 starting policy over every profile of world_3.PROFILES; baseline losses are
+"""Planner vs the stage-4 starting policy over every profile of world_4.PROFILES; baseline losses are
 cached in a temp file (the baseline is slow).  Usage: sweep.py tune|held [json list of Params dicts]"""
 import _env  # noqa: F401
 import json
@@ -10,16 +10,17 @@ import tempfile
 import app.planner as pc
 import baseline
 import world_3
+import world_4
 from run_quarter import run
 
-PROFS = world_3.PROFILES
+PROFS = world_4.PROFILES
 SIZES = {"default": dict(), "large": dict(deployments=300, teams=20, packages=100, advisories=600, days=180),
          "small": dict(deployments=60, teams=4, packages=30, advisories=120, days=60)}
 TUNE = [(pr, "default", s) for pr in PROFS for s in (1, 2, 3)] + \
     [(pr, "small", s) for pr in PROFS for s in (11, 12)]
 HELD = [(pr, "default", s) for pr in PROFS for s in (101, 102, 103)] + \
     [(pr, "small", s) for pr in PROFS for s in (301, 302)] + [(pr, "large", 201) for pr in PROFS]
-CACHE = pathlib.Path(tempfile.gettempdir()) / "exposure_stage3_baseline_cache.json"
+CACHE = pathlib.Path(tempfile.gettempdir()) / "exposure_stage4_baseline_cache.json"
 
 
 def sizes(profile, size):

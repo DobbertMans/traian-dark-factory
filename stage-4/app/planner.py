@@ -37,6 +37,7 @@ class Adv:
     likelihood: int
     published_day: int
     exploited_day: int | None = None
+    withdrawn: bool = False
 
     def covers(self, v) -> bool:
         for lo, hi in self.ranges:
@@ -56,6 +57,9 @@ class View:
     exposures: dict         # (deployment id, advisory id) -> opened_day
     frozen: dict            # deployment id -> [(from, until)]
     needs: dict = field(default_factory=dict)   # (package key, version key) -> [(dep key, lo, hi)]
+    accepted: dict = field(default_factory=dict)    # (deployment id, advisory id) -> accepted_until
+    team: dict = field(default_factory=dict)        # deployment id -> team id
+    history: list = field(default_factory=list)     # (plan day, deployment id, package key, version key)
 
 
 @dataclass
@@ -69,6 +73,15 @@ class Params:
     nodes: int = 120         # search nodes per package in phase 1
     per_dep: int = 10        # bundles kept per deployment
     budget_s: float = 0.6    # wall-clock guard for phase 2
+    fail_aware: bool = True  # discount teams whose upgrades just failed
+    pend_aware: bool = True  # discount re-planning an upgrade that may just be reported late
+    prior_block: float = 1 / 6
+    cont: float = 0.75
+    unc: float = 0.17
+    win: int = 3
+    fail_share: float = 0.05
+    late_share: float = 0.3
+    accept_soft: bool = True
 
 
 DEFAULT = Params()
@@ -90,10 +103,12 @@ def _p_exploit(a: Adv, day: int, t: int) -> float:
     return min(1.0, max(0.0, L * (f0(day + t) - base) / denom))
 
 
-def _value(a: Adv, crit: int, due: int, day: int, H: int, use_lik: bool) -> float:
+def _value(a: Adv, crit: int, due: int, day: int, H: int, use_lik: bool, until=None) -> float:
     total = 0.0
     known = a.exploited_day is not None and a.exploited_day <= day
     for t in range(H):
+        if until is not None and day + t <= until:
+            continue
         if known:
             x = 10.0
         elif use_lik:
@@ -126,10 +141,13 @@ class Bundle:
 
 
 class _Dep:
-    __slots__ = ("dep", "crit", "H", "running", "exps", "moved", "_req", "_newer", "bundles")
+    __slots__ = ("dep", "crit", "H", "running", "exps", "soft", "p", "moved", "_req", "_newer",
+                 "bundles")
 
-    def __init__(self, dep, crit, H, running, exps):
+    def __init__(self, dep, crit, H, running, exps, soft=None, p=1.0):
         self.dep, self.crit, self.H, self.running, self.exps = dep, crit, H, running, exps
+        self.soft = soft or {}      # package key -> {advisory: value} accepted today, closed for later days
+        self.p = p                  # chance an upgrade of this deployment is carried out
         self.moved: dict = {}       # package key -> (version key, text)
         self._req = None
         self._newer: dict = {}
@@ -154,7 +172,7 @@ class Planner:
         if r is None:
             r = self.cover_cache[k] = frozenset(
                 aid for aid in self.v.by_package.get(pk, ())
-                if self.v.advisories[aid].covers(vk))
+                if not self.v.advisories[aid].withdrawn and self.v.advisories[aid].covers(vk))
         return r
 
     def vclose(self, adv, crit, due, H):
@@ -163,6 +181,11 @@ class Planner:
         if r is None:
             r = self.vc[k] = _value(self.v.advisories[adv], crit, due, self.day, H, self.p.use_likelihood)
         return r
+
+    def vclose2(self, adv, crit, due, H, until):
+        if until is None:
+            return self.vclose(adv, crit, due, H)
+        return _value(self.v.advisories[adv], crit, due, self.day, H, self.p.use_likelihood, until)
 
     def vnew(self, adv, crit, H):
         k = (adv, crit, H)
@@ -316,38 +339,86 @@ class Planner:
         for pk, vk in chosen.items():
             cov = self.cover(pk, vk)
             cur = D.exps.get(pk, {})
+            soft = D.soft.get(pk, {})
+            g = 0.0
             for a, val in cur.items():
                 if a not in cov:
-                    gain += val
+                    g += val
+            for a, val in soft.items():
+                if a not in cov:
+                    g += val
             for a in cov:
-                if a not in cur:
-                    gain -= pen * self.vnew(a, D.crit, D.H)
+                if a not in cur and a not in soft:
+                    g -= pen * self.vnew(a, D.crit, D.H)
+            gain += g * D.p * self.pend.get((D.dep, pk), 1.0)
             if pk[0] == "plain":
                 plain += 1
             else:
                 units.add((pk, vk))
         return Bundle(D.dep, chosen, gain, frozenset(units), plain)
 
+    def factors(self):
+        """Chance an upgrade is carried out: per team from what its latest planned upgrades did,
+        per (deployment, package) from an upgrade planned lately that no scan has confirmed."""
+        v, day, p = self.v, self.day, self.p
+        self.team_p, self.pend = {}, {}
+        if not v.history:
+            return
+        by_team: dict = {}
+        for pd, dep, pk, vk in v.history:
+            run = v.deployments[dep][2].get(pk)
+            conf = run is None or run >= vk
+            if p.fail_aware and day - p.win <= pd < day:
+                by_team.setdefault(v.team.get(dep), {}).setdefault(pd, []).append(conf)
+            if p.pend_aware and not conf and pd < day:
+                n = day - pd
+                late = (1 - p.fail_share) * p.late_share * max(0, 14 - n) / 14.0
+                f = p.fail_share / (p.fail_share + late) if late > 0 else 1.0
+                key = (dep, pk)
+                self.pend[key] = min(f, self.pend.get(key, 1.0))
+        for team, days in by_team.items():
+            pd = max(days)
+            confs = days[pd]
+            if any(confs):
+                continue
+            k = len(confs)
+            post = p.prior_block / (p.prior_block + (1 - p.prior_block) * p.unc ** k)
+            self.team_p[team] = 1.0 - post * p.cont ** (day - pd)
+
     # ---- the plan -------------------------------------------------------------------
     def setup(self):
         v, day, p = self.v, self.day, self.p
         wd = day % 7
+        self.factors()
         raw: dict = {}
         for (dep, adv), opened in v.exposures.items():
             crit, windows, packages = v.deployments[dep]
             if wd not in windows or _frozen(v.frozen.get(dep), day):
                 continue
             a = v.advisories[adv]
-            if a.package not in packages:
+            if a.withdrawn or a.package not in packages:
                 continue
-            raw.setdefault(dep, {}).setdefault(a.package, []).append((adv, opened))
+            until = v.accepted.get((dep, adv))
+            if until is not None and until < day:
+                until = None
+            raw.setdefault(dep, {}).setdefault(a.package, []).append((adv, opened, until))
         for dep, pkgs in raw.items():
             crit, windows, packages = v.deployments[dep]
             gap = _next_gap(day, windows, v.frozen.get(dep))
             H = max(1, int(round(p.H + p.gap_mult * (gap - 1))))
-            exps = {pk: {adv: self.vclose(adv, crit, fix_by(op, v.advisories[adv].severity), H)
-                         for adv, op in lst} for pk, lst in pkgs.items()}
-            self.deps[dep] = _Dep(dep, crit, H, packages, exps)
+            exps, soft = {}, {}
+            for pk, lst in pkgs.items():
+                for adv, op, until in lst:
+                    a = v.advisories[adv]
+                    val = self.vclose2(adv, crit, fix_by(op, a.severity), H, until)
+                    if until is None:
+                        exps.setdefault(pk, {})[adv] = val
+                    elif p.accept_soft and val > 0:
+                        soft.setdefault(pk, {})[adv] = val
+            if not exps:
+                continue
+            tp = self.team_p.get(v.team.get(dep), 1.0)
+            self.deps[dep] = _Dep(dep, crit, H, packages, exps, soft, tp)
 
     def apply(self, b: Bundle):
         D = self.deps[b.dep]
@@ -518,22 +589,34 @@ class _Needs:
         return r
 
 
-def view_of(state, day=None) -> View:
-    # Stage 4 bootstrap contract: a withdrawn advisory covers nothing; exposures accepted
-    # on the plan's day are left off (rule 4 does not count them).
+def view_of(state, day=None, back: int = 20) -> View:
+    """Adapt the authoritative `State` (stage 4 contract) to a `View`.  `day`: the plan's day."""
+    from .versions import parse
     advisories = {
-        aid: Adv(a["pk"], [] if a.get("withdrawn_day") is not None else list(a["ranges"]),
-                 a["severity"], a["likelihood"],
-                 a["published_day"], a["exploited_day"])
+        aid: Adv(a["pk"], list(a["ranges"]), a["severity"], a["likelihood"], a["published_day"],
+                 a["exploited_day"], a.get("withdrawn_day") is not None)
         for aid, a in state.advisories.items()}
     deployments = {
         did: (d["criticality"], tuple(d["windows"]), d["packages"])
         for did, d in state.deployments.items()}
-    exposures = {key: e["opened_day"] for key, e in state.exposures.items()
-                 if day is None or not state.is_accepted(key[0], key[1], day)}
+    exposures = {key: e["opened_day"] for key, e in state.exposures.items()}
+    accepted: dict = {}
+    for _, dep, adv, frm, until in state.acceptances:
+        if day is None or frm <= day <= until:
+            if accepted.get((dep, adv), -1) < until:
+                accepted[(dep, adv)] = until
+    history = []
+    if day is not None:
+        for pd, pl in state.plans.items():
+            if day - back <= pd < day:
+                for u in pl["upgrades"]:
+                    history.append((pd, u["deployment_id"], (u["ecosystem"], u["package"]),
+                                    parse(u["ecosystem"], u["version"])))
+    team = {did: d["team_id"] for did, d in state.deployments.items()}
     return View(deployments=deployments, releases=state.releases, text=state.release_text,
                 yanked=state.yanked, advisories=advisories, by_package=state.adv_by_pkg,
-                exposures=exposures, frozen=state.freezes, needs=_Needs(state.release_requires))
+                exposures=exposures, frozen=state.freezes, needs=_Needs(state.release_requires),
+                accepted=accepted, team=team, history=history)
 
 
 def build_plan(state, day: int, slots: int) -> list[dict]:
