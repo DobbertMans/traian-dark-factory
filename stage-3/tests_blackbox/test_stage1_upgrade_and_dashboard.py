@@ -1,114 +1,22 @@
-"""Black-box tests for Stage 1 -> Stage 2 upgrade (export/import), Stage 2 restart persistence, and GET /dashboard."""
+"""Black-box tests for Stage 1 -> Stage 3 upgrade (export/import), Stage 2 restart persistence, and GET /dashboard."""
 from __future__ import annotations
 
-import contextlib
 import html.parser
-import json
-import os
 import re
-import socket
 import subprocess
 import sys
-import tempfile
-import time
-import urllib.parse
-from typing import Any, Iterator
+from typing import Any
 
 import pytest
 
-from conftest import CRASH_PROBE_PATH, ExposureClient, REPO_ROOT, assert_error, default_topology
-
-
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-def _wait_healthy(url: str, timeout: float = 20.0) -> bool:
-    c = ExposureClient(url)
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            if c.request("GET", "/health", timeout=1.0).status == 200:
-                return True
-        except Exception:
-            pass
-        time.sleep(0.2)
-    return False
-
-
-@contextlib.contextmanager
-def _stage1_service(stage1_url: str) -> Iterator[str]:
-    if stage1_url:
-        assert _wait_healthy(stage1_url, timeout=10.0), f"Stage 1 service at {stage1_url} not healthy"
-        yield stage1_url
-        return
-
-    stage1_dir = REPO_ROOT / "stage-1"
-    if not stage1_dir.is_dir():
-        pytest.skip("Set --stage1-url or STAGE1_BASE_URL (stage-1 directory not found).")
-
-    # Option 1: spawn uvicorn in stage-1/ if fastapi + uvicorn are available in current python
-    has_uvicorn = subprocess.run(
-        [sys.executable, "-c", "import fastapi, uvicorn"],
-        capture_output=True, check=False,
-    ).returncode == 0
-    if has_uvicorn:
-        port = _free_port()
-        with tempfile.TemporaryDirectory() as tmpdir:
-            env = dict(os.environ)
-            env["DATA_DIR"] = tmpdir
-            env["PORT"] = str(port)
-            proc = subprocess.Popen(
-                [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port), "--workers", "1"],
-                cwd=str(stage1_dir),
-                env=env,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            )
-            try:
-                url = f"http://127.0.0.1:{port}"
-                if not _wait_healthy(url, timeout=15.0):
-                    pytest.skip("Could not start local Stage 1 uvicorn server.")
-                yield url
-                return
-            finally:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-
-    # Option 2: docker fallback if docker is available
-    has_docker = subprocess.run(["docker", "info"], capture_output=True, check=False).returncode == 0
-    if has_docker and (stage1_dir / "Dockerfile").is_file():
-        tag = f"exposure-stage1-test-{os.getpid()}"
-        build = subprocess.run(["docker", "build", "-q", "-t", tag, str(stage1_dir)], capture_output=True, text=True, check=False)
-        if build.returncode == 0:
-            port = _free_port()
-            cname = f"{tag}-{port}"
-            run = subprocess.run(
-                ["docker", "run", "-d", "--rm", "--name", cname, "-e", f"PORT={port}", "-p", f"127.0.0.1:{port}:{port}", tag],
-                capture_output=True, text=True, check=False,
-            )
-            if run.returncode == 0:
-                try:
-                    url = f"http://127.0.0.1:{port}"
-                    if _wait_healthy(url, timeout=25.0):
-                        yield url
-                        return
-                finally:
-                    subprocess.run(["docker", "rm", "-f", cname], capture_output=True, check=False)
-
-    pytest.skip("Set --stage1-url / STAGE1_BASE_URL (neither uvicorn nor docker Stage 1 runtime was available).")
+from conftest import CRASH_PROBE_PATH, ExposureClient, assert_error, default_topology, prior_stage_service
 
 
 def test_stage1_export_import_upgrade_and_verbatim_idempotency(
     client: ExposureClient, stage1_url: str, reset_state: dict,
 ) -> None:
-    """Export state from a Stage 1 service, import into Stage 2, verify 'plain' upgrade and verbatim replays."""
-    with _stage1_service(stage1_url) as s1_base:
+    """Export state from a Stage 1 service, import into Stage 3, verify 'plain' upgrade and verbatim replays."""
+    with prior_stage_service("stage-1", stage1_url) as s1_base:
         s1 = ExposureClient(s1_base)
         topo = default_topology()
         assert s1.request("POST", "/_test/reset", json_body=topo, timeout=10.0).status == 204
