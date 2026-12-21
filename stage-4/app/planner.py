@@ -81,7 +81,7 @@ class Params:
     win: int = 3
     fail_share: float = 0.05
     late_share: float = 0.3
-    accept_soft: bool = True
+    accept_soft: bool = False   # neutral on tune and held (bench/sweep.py): off
 
 
 DEFAULT = Params()

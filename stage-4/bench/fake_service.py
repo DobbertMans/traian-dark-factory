@@ -1,5 +1,4 @@
-"""In-process stand-in for the stage-4 service (interface of world_4.World: reset/get/post). The planner's
-exposure/acceptance view is the one the world says the service shows; the rest is built from the requests."""
+"""In-process stand-in for the stage-2 service (interface of world_2.World: reset/get/post)."""
 from __future__ import annotations
 
 import _env  # noqa: F401
@@ -20,6 +19,7 @@ class FakeService:
         self.planner, self.params = planner, params
         self.calls, self.slowest, self.plan_times = 0, 0.0, []
         self.hist = []
+        self.cpu_times = []
 
     def close(self):
         pass
@@ -202,9 +202,10 @@ class FakeService:
                 return 409, {"error": {"code": "already_planned"}}
             self._sync(day)
             v.history = [h for h in self.hist if h[0] >= day - 20]
-            t0 = time.perf_counter()
+            t0, c0 = time.perf_counter(), time.process_time()
             ups = self.planner(v, day, body["slots"], self.params)
             self.plan_times.append(time.perf_counter() - t0)
+            self.cpu_times.append(time.process_time() - c0)
             self.plans[day] = ups
             for u in ups:
                 pk = (u["ecosystem"], u["package"])
