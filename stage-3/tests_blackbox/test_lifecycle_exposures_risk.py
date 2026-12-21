@@ -165,7 +165,7 @@ def test_releases_advisories_scans_and_changes(client: ExposureClient, reset_sta
     for pkg, ver in [("pkg-a", "1.0.0"), ("pkg-b", "1.9.0"), ("pkg-b", "1.10.0")]:
         r = client.request("POST", "/releases", token="tok-feed", json_body={"package": pkg, "version": ver, "day": 2})
         assert r.status == 201
-        assert r.json() == {"release": {"ecosystem": "plain", "package": pkg, "version": ver, "day": 2}}
+        assert r.json() == {"release": {"ecosystem": "plain", "package": pkg, "version": ver, "day": 2, "requires": []}}
     assert client.request("POST", "/releases", token="tok-feed", json_body={"package": "pkg-a", "version": "0.9.0", "day": 2}).status == 201
 
     # Duplicate release -> 409 already_released
