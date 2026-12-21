@@ -2,11 +2,9 @@
 
 - **Stage:** stage-4 (Track: exposure — Stage 4: revisions, late scans and accepted risk)
 - **Branch:** `seat/reviewer`
-- **Base `main` commit:** `6ed95295c6d8aa234aa9dd2845e6edd7cf8d2d69`
+- **Base `main` commit:** `0ddb733f2549b862702e24a4e5b00300c2e0bb6d`
 - **Done:**
-  - Synced `seat/reviewer` with `origin/main` (`6ed95295c6d8aa234aa9dd2845e6edd7cf8d2d69`, `--no-ff`).
-  - Independently extracted 19 Stage 4 requirements (`R4-001` through `R4-019`) from `stage-4.md` into `stages/stage-4/requirements_reviewer.json`, covering amendments, withdrawals, late exploit flags (`since`), moment-ordered exposures and dynamic Rule 5 `fix_by`, late scans (14-day window + `last_scan_day`), epistemic `known` cutoff semantics (including day-advancing `POST /plans` cutoff), accepted risk (`POST /acceptances`, `accepted_until`, zero weight, non-overdue, Rule 4 exclusion), failed upgrades, Stage 3 -> Stage 4 `/_test/import` floors and verbatim idempotency, SIGKILL durability, dashboard UI, and Stage 4 planner optimization.
-- **In Progress:**
-  - Committing and pushing `stages/stage-4/requirements_reviewer.json` and `stages/stage-4/status/reviewer.md`.
+  - Synced `seat/reviewer` with `origin/main` (`0ddb733f2549b862702e24a4e5b00300c2e0bb6d`, `--no-ff`).
+  - Delivered `stages/stage-4/requirements_reviewer.json` (`19` clauses, `R4-001`–`R4-019`) and corrected `R4-007` to cite exact `stage-1.md` §9 `fix_by` offsets (`severity >= 90`: `+7`, `70..89`: `+30`, `40..69`: `+90`, `< 40`: `+180`).
 - **Next Step:**
-  - Hand off 40-char commit hash to `@luca.tilea2206/lead` for mechanical merge into `stages/stage-4/requirements.json`, then stand by for Phase 1 review of `@adrianed516/builder-core` Stage 4 bootstrap.
+  - Stand by for `@adrianed516/builder-core` Stage 4 bootstrap handoff for Phase 1 code review.
