@@ -2,27 +2,20 @@
   "stage": "stage-3",
   "phase": "phase-1-branch-review",
   "reviewed_branch": "seat/tester",
-  "reviewed_commit": "6c59b3ace75ccbc87d189a0f04479720db094423",
-  "decision": "REJECT",
+  "reviewed_commit": "42d7dab96c1d25b46b8f9f8fcb1bdf1e8caaf8f5",
+  "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --stat --summary dc44aa61fcae1e7da09454718dac0e7ffaeaf4d0..6c59b3ace75ccbc87d189a0f04479720db094423 && py_compile && NO_APP_IMPORTS && pytest --collect-only",
+      "command": "git diff 6c59b3ace75ccbc87d189a0f04479720db094423..42d7dab96c1d25b46b8f9f8fcb1bdf1e8caaf8f5 -- stage-3/tests_blackbox && git diff --stat dc44aa61fcae1e7da09454718dac0e7ffaeaf4d0..42d7dab96c1d25b46b8f9f8fcb1bdf1e8caaf8f5 && py_compile && NO_APP_IMPORTS && pytest --collect-only",
       "exit_code": 0,
-      "output": "9 files changed (only stage-3/tests_blackbox/ and stages/stage-3/status/tester.md; stage-1/, stage-2/, stage-3/app/ untouched; mode 100644); PY_COMPILE_OK; NO_APP_IMPORTS_OK; 45 test items collected."
+      "output": "9 files changed (only stage-3/tests_blackbox/ and stages/stage-3/status/tester.md; stage-1/, stage-2/, stage-3/app/ untouched; mode 100644). Verified crane invalid syntax assertion fixed ('1.0.dev0' -> '1!1.0'); PY_COMPILE_OK; NO_APP_IMPORTS_OK; 45 tests collected in 0.39s."
     },
     {
-      "command": "Live execution of seat/tester @ 6c59b3ac against built Stage 1, Stage 2, and Stage 3 (bootstrap fb28967e) Docker containers with --restart-cmd SIGKILL, --stage2-url, and --stage1-url",
-      "exit_code": 1,
-      "output": "44 passed, 1 failed in 14.71s (0 skipped). Single failure in stage-3/tests_blackbox/test_requires_and_via.py::test_release_requires_schema_validation_and_precedence (line 84-86): expects 422 for crane version '1.0.dev0', but under stage-2.md crane grammar ('0-9', 'A-Z', 'a-z', '.', '+', '~' starting with digit) '1.0.dev0' is valid crane syntax (service rightly returns 201)."
+      "command": "Live execution of seat/tester @ 42d7dab9 against built Stage 1, Stage 2, and Stage 3 (main @ a9e22677) Docker containers with --restart-cmd SIGKILL, --stage2-url, and --stage1-url",
+      "exit_code": 0,
+      "output": "45 passed in 14.78s (0 failed, 0 skipped), covering all 33 merged Stage 3 clauses including requires/via, Rule 3/4 co-upgrades + slot sharing, as_of time-travel, Stage 2->3 and Stage 1->3 upgrades, SIGKILL restart persistence, and Playwright dashboard viewports."
     }
   ],
-  "ui_check": "not_applicable (black-box test suite branch review; note Playwright dashboard test inside suite passed live)",
-  "issues": [
-    {
-      "file": "stage-3/tests_blackbox/test_requires_and_via.py",
-      "lines": "84-86",
-      "severity": "blocking",
-      "description": "Spec-mismatch assertion: expects 422 validation_failed for crane version '1.0.dev0' in requires[].range.introduced. Per stage-2.md (Versions -> crane), the upstream part starts with a digit and allows any of 0-9, A-Z, a-z, '.', '+', and '~', so '1.0.dev0' is valid crane syntax and rightly returns 201. Replace with an actually invalid crane version such as heron epoch syntax '1!1.0' or 'v1.0'."
-    }
-  ]
+  "ui_check": "not_applicable (black-box test suite branch review; Playwright dashboard viewport test inside suite passed live)",
+  "issues": []
 }
