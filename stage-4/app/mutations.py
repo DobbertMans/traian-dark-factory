@@ -246,7 +246,7 @@ def _ranges(eco: str, rs: Any) -> list:
 
 
 def _range_keys(eco: str, ranges: list) -> list:
-    return [(None if i is None else vparse(eco, i), None if f is None else vparse(eco, f)) for i, f in ranges]
+    return tuple((None if i is None else vparse(eco, i), None if f is None else vparse(eco, f)) for i, f in ranges)
 
 
 def validate_advisories(body: Any, path: dict) -> dict:
@@ -418,6 +418,7 @@ def apply_scans(s: State, a: dict):
     for p, key, v in _scan_entries(a):
         pk[p], pt[p] = key, v
         s.pkg_ever.setdefault(p, set()).add(did)
+        s.dep_pkgs_ever.setdefault(did, set()).add(p)
     s.dep_scans[did].append((day, s.cur_seq, pk, pt))
     s.touch_dep(did)
     if dep["last_scan_day"] is None or day >= dep["last_scan_day"]:
