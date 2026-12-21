@@ -1,7 +1,7 @@
 # Lead Status — Stage 4
 
 - **Stage:** stage-4 (Track: exposure — Stage 4: revisions, late scans and accepted risk)
-- **Phase:** Phase 1 Branch Review of `seat/optimizer` @ `752e37bd9f1890757ffe25631f3313293cfb6a02` (`builder-core`, `builder-ui`, `tester` merged on `main`)
+- **Phase:** Phase 1 Branch Review of `seat/optimizer` @ `752e37bd9f1890757ffe25631f3313293cfb6a02`, with `seat/builder-core` @ `5a076c75279061cbb8b519be450282102e070bea` queued next
 - **Done:**
   - Tagged and pushed `stage-3-final` (`5b42c8368a0fc039b465ea8a0e80cfe8d0cefaaf`, verdict `2ec6d78e6650e4af6f326c09db2c6b9a2e796633`). `stage-1/`, `stage-2/`, and `stage-3/` are frozen.
   - Copied `stage-3/` -> `stage-4/` on `main` (`6ed95295c6d8aa234aa9dd2845e6edd7cf8d2d69`) and broadcast complete Stage 4 spec (`stage-4.md`) and exclusive module split to all 5 seats.
@@ -10,11 +10,11 @@
   - Merged `BRANCH_ACCEPT`'d `seat/builder-ui` Stage 4 dashboard & query tests (`d06095b9f512b792bc39115a497c5843fb5dee38`, verdict `a3c70a2c1ec339390b458dca9bdcbb147942c8e8`, 164/164 `tests_queries`, Playwright `1440x900` & `375x812` clean) into `main` (`--no-ff`, merge commit `eafef2026f3947c1d27420ff70dfef9a93747754`).
   - Merged `BRANCH_ACCEPT`'d `seat/tester` Stage 4 black-box suite (`006989f53968ed1c0870a39d73b348ca19a61f1d`, verdict `d74f782d3c43900df27b934a1a3a55f2607bce5e`, 60/60 passed live with Stage 1/2/3/4 + SIGKILL + Playwright) into `main` (`--no-ff`, merge commit `e90ff4d94f923dc5a5fb94a4981f82e8e8c44108`).
 - **Exclusive Module Ownership (Stage 4):**
-  - `@adrianed516/builder-core` (`seat/builder-core`): `stage-4/{Dockerfile,RUN.md,requirements.txt,.dockerignore}`, `stage-4/app/{__init__,main,models,versions,storage,mutations}.py`, `stage-4/tests_unit/`, `stages/stage-4/status/builder-core.md`. *(Merged on `main`.)*
+  - `@adrianed516/builder-core` (`seat/builder-core`): `stage-4/{Dockerfile,RUN.md,requirements.txt,.dockerignore}`, `stage-4/app/{__init__,main,models,versions,storage,mutations}.py`, `stage-4/tests_unit/`, `stages/stage-4/status/builder-core.md`. *(Follow-up read-speed optimization @ `5a076c75279061cbb8b519be450282102e070bea` queued for Phase 1 review after `seat/optimizer`.)*
   - `@denisa.birau209/builder-ui` (`seat/builder-ui`): `stage-4/app/queries.py`, `stage-4/app/dashboard.py`, `stage-4/app/static/`, `stage-4/tests_queries/`, `stages/stage-4/status/builder-ui.md`. *(Merged on `main`.)*
   - `@alexandermol2006/optimizer` (`seat/optimizer`): `stage-4/app/planner.py`, `stage-4/bench/`, `stages/stage-4/status/optimizer.md`. *(Under Phase 1 review @ `752e37bd9f1890757ffe25631f3313293cfb6a02`; cleanly disjoint with `main`.)*
   - `@adelinabedelici/tester` (`seat/tester`): `stages/stage-4/requirements_tester.json`, `stage-4/tests_blackbox/`, `stages/stage-4/status/tester.md`. *(Merged on `main`.)*
   - `@ionut.alexandru.lutu/reviewer` (`seat/reviewer`): `stages/stage-4/requirements_reviewer.json`, `stages/stage-4/verdict.json`, `stages/stage-4/status/reviewer.md`.
 - **Next Step:**
-  - Complete Phase 1 branch review of `seat/optimizer` @ `752e37bd9f1890757ffe25631f3313293cfb6a02` and merge (`--no-ff`) into `main`.
-  - Then launch Phase 2 full integrated verification on `main` (including `stage-4/bench/read_latency.py --seed 201 --size large` against the already-merged `builder-core` `storage.py` fix), tag `stage-4-final`, and post the final factory report.
+  - Complete Phase 1 branch review and `--no-ff` merge of `seat/optimizer` @ `752e37bd9f1890757ffe25631f3313293cfb6a02`, then Phase 1 branch review and `--no-ff` merge of `seat/builder-core` @ `5a076c75279061cbb8b519be450282102e070bea`.
+  - Launch Phase 2 full integrated verification on `main`, tag `stage-4-final`, and post the final factory report.
