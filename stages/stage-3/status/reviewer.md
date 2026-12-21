@@ -2,10 +2,10 @@
 
 - **Stage:** stage-3 (Track: exposure)
 - **Branch:** `seat/reviewer`
-- **Synced `origin/main`:** `cd609a8b5d89884c5a5e2d5b87cb551ab267c41c`
+- **Synced `origin/main`:** `dc44aa61fcae1e7da09454718dac0e7ffaeaf4d0`
 - **Done:**
-  - Synced `seat/reviewer` with Stage 3 base `origin/main` (`cd609a8b5d89884c5a5e2d5b87cb551ab267c41c`, `stage-2-final` frozen).
-  - Independently extracted 18 Stage 3 requirements (`R3-001`–`R3-018`) from `stage-3.md` into `stages/stage-3/requirements_reviewer.json`, covering release `requires` schema/validation/semantics, `via` top-level reachability (including cycles, diamonds, unsatisfied-requirement edges, and ecosystem isolation), Plan Rule 3 simultaneous co-upgrades & Rule 4 slot-completeness, `as_of` end-of-day queries/precedence/historical weights, Stage 2 -> Stage 3 upgrade & `as_of` floor, SIGKILL persistence, Dashboard UI continuity, and multi-profile `world_3.py` planner benchmarks.
+  - Independently extracted 18 Stage 3 requirements (`R3-001`–`R3-018`) into `stages/stage-3/requirements_reviewer.json` (`5866b6b80aedb425a14995b4af855feb2feb16d7`) — merged with tester's 15 clauses into `stages/stage-3/requirements.json` (`main` @ `dc44aa61`).
+  - Phase 1 review of `seat/builder-core` Stage 3 bootstrap @ `fb28967e2d738cc5bd97b249d0b2a24e5e3b3b8f`: **BRANCH_ACCEPT** (`stages/stage-3/verdict.json`) — exclusive ownership/bootstrap wiring clean, `tests_unit` 9/9 passed in Docker (`1.45s`), and independent live Docker verification passed (`requires` validation/422-before-409/yank isolation, `via` diamond/cycle/unsatisfied-edge/cross-ecosystem, `as_of` history/reopen/weights/precedence, pure Stage 3 export/import no floor, and live Stage 2 -> Stage 3 import + verbatim idempotency + persisted SIGKILL `as_of` floor).
 - **In Progress:** None.
 - **Next Step:**
-  - Stand by for `@luca.tilea2206/lead` to merge `requirements_reviewer.json` + `requirements_tester.json` into `stages/stage-3/requirements.json`, then run Phase 1 branch reviews starting with `seat/builder-core` Stage 3 bootstrap.
+  - Review `seat/tester`, `seat/builder-ui`, and `seat/optimizer` Stage 3 branches as they hand off after bootstrap merges to `main`, then run Phase 2 integrated verification on `main`.
