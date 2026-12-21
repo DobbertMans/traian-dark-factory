@@ -1,21 +1,111 @@
-"""Shared fixtures and black-box HTTP client for Stage 2 exposure tests."""
+"""Shared fixtures and black-box HTTP client for Stage 3 exposure tests."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import pathlib
+import socket
+import subprocess
+import sys
+import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Iterator
 
 import pytest
 
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 CRASH_PROBE_PATH = REPO_ROOT / "mandates" / "tools" / "crash_parallel_probe.py"
+
+
+def free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def wait_healthy(url: str, timeout: float = 20.0) -> bool:
+    c = ExposureClient(url)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if c.request("GET", "/health", timeout=1.0).status == 200:
+                return True
+        except Exception:
+            pass
+        time.sleep(0.2)
+    return False
+
+
+@contextlib.contextmanager
+def prior_stage_service(stage_dir_name: str, override_url: str) -> Iterator[str]:
+    """Connect to an explicit prior-stage URL or spin up a local stage-1 / stage-2 service."""
+    if override_url:
+        assert wait_healthy(override_url, timeout=10.0), f"{stage_dir_name} service at {override_url} not healthy"
+        yield override_url
+        return
+
+    stage_dir = REPO_ROOT / stage_dir_name
+    if not stage_dir.is_dir():
+        pytest.skip(f"Set --{stage_dir_name.replace('-', '')}-url ({stage_dir_name} directory not found).")
+
+    has_uvicorn = subprocess.run(
+        [sys.executable, "-c", "import fastapi, uvicorn"],
+        capture_output=True, check=False,
+    ).returncode == 0
+    if has_uvicorn:
+        port = free_port()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            env = dict(os.environ)
+            env["DATA_DIR"] = tmpdir
+            env["PORT"] = str(port)
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port), "--workers", "1"],
+                cwd=str(stage_dir),
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            try:
+                url = f"http://127.0.0.1:{port}"
+                if not wait_healthy(url, timeout=15.0):
+                    pytest.skip(f"Could not start local {stage_dir_name} uvicorn server.")
+                yield url
+                return
+            finally:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+
+    has_docker = subprocess.run(["docker", "info"], capture_output=True, check=False).returncode == 0
+    if has_docker and (stage_dir / "Dockerfile").is_file():
+        tag = f"exposure-{stage_dir_name}-test-{os.getpid()}"
+        build = subprocess.run(["docker", "build", "-q", "-t", tag, str(stage_dir)], capture_output=True, text=True, check=False)
+        if build.returncode == 0:
+            port = free_port()
+            cname = f"{tag}-{port}"
+            run = subprocess.run(
+                ["docker", "run", "-d", "--rm", "--name", cname, "-e", f"PORT={port}", "-p", f"127.0.0.1:{port}:{port}", tag],
+                capture_output=True, text=True, check=False,
+            )
+            if run.returncode == 0:
+                try:
+                    url = f"http://127.0.0.1:{port}"
+                    if wait_healthy(url, timeout=25.0):
+                        yield url
+                        return
+                finally:
+                    subprocess.run(["docker", "rm", "-f", cname], capture_output=True, check=False)
+
+    pytest.skip(f"Set --{stage_dir_name.replace('-', '')}-url (neither uvicorn nor docker {stage_dir_name} runtime was available).")
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -35,7 +125,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--stage1-url",
         action="store",
         default=os.environ.get("STAGE1_BASE_URL") or "",
-        help="Optional base URL of a running Stage 1 service for Stage 1->2 upgrade tests.",
+        help="Optional base URL of a running Stage 1 service for Stage 1->2/3 upgrade tests.",
+    )
+    parser.addoption(
+        "--stage2-url",
+        action="store",
+        default=os.environ.get("STAGE2_BASE_URL") or "",
+        help="Optional base URL of a running Stage 2 service for Stage 2->3 upgrade tests.",
     )
 
 
@@ -161,6 +257,11 @@ def restart_cmd(request: pytest.FixtureRequest) -> str:
 @pytest.fixture(scope="session")
 def stage1_url(request: pytest.FixtureRequest) -> str:
     return str(request.config.getoption("--stage1-url")).strip().rstrip("/")
+
+
+@pytest.fixture(scope="session")
+def stage2_url(request: pytest.FixtureRequest) -> str:
+    return str(request.config.getoption("--stage2-url")).strip().rstrip("/")
 
 
 @pytest.fixture(scope="session")

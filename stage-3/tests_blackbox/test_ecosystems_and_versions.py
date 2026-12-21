@@ -47,14 +47,14 @@ def test_ecosystem_defaulting_validation_isolation_and_package_ordering(
     # Release the same package name 'libz' across all 4 ecosystems (omitting ecosystem defaults to 'plain')
     r_plain = client.request("POST", "/releases", token="tok-feed", json_body={"package": "libz", "version": "1.0.0", "day": 1})
     assert r_plain.status == 201
-    assert r_plain.json() == {"release": {"ecosystem": "plain", "package": "libz", "version": "1.0.0", "day": 1}}
+    assert r_plain.json() == {"release": {"ecosystem": "plain", "package": "libz", "version": "1.0.0", "day": 1, "requires": []}}
 
     for eco, ver in [("wren", "1.0.0-rc.1"), ("heron", "2.0"), ("crane", "1.2-1")]:
         r = client.request("POST", "/releases", token="tok-feed", json_body={
             "ecosystem": eco, "package": "libz", "version": ver, "day": 1,
         })
         assert r.status == 201
-        assert r.json() == {"release": {"ecosystem": eco, "package": "libz", "version": ver, "day": 1}}
+        assert r.json() == {"release": {"ecosystem": eco, "package": "libz", "version": ver, "day": 1, "requires": []}}
 
     # Also release crane 'liba' to check (ecosystem, package) sorting
     assert client.request("POST", "/releases", token="tok-feed", json_body={
