@@ -60,12 +60,12 @@ def test_plan_validation_duplicates_and_non_mutation(client: ExposureClient, res
     assert plan3 == {
         "day": 3,
         "slots": 1000,
-        "upgrades": [{"deployment_id": "d1", "package": "libz", "version": "1.2.0"}],
+        "upgrades": [{"deployment_id": "d1", "ecosystem": "plain", "package": "libz", "version": "1.2.0"}],
     }
 
     # Invariant 1: plan did NOT change what d1 runs or close its exposure
     dep1 = client.request("GET", "/deployments/d1", token="tok-t1").json()["deployment"]
-    assert dep1["packages"] == [{"package": "libz", "version": "1.0.0"}]
+    assert dep1["packages"] == [{"ecosystem": "plain", "package": "libz", "version": "1.0.0"}]
     assert len(client.request("GET", "/exposures", token="tok-t1").json()["exposures"]) == 1
 
 
@@ -128,12 +128,13 @@ def test_plan_invariants_windows_newer_released_completeness_and_changes(client:
     }
     released_map = {"pkg-a": {"1.0.0", "1.1.0", "1.2.0"}, "pkg-b": {"2.0.0", "2.1.0"}, "pkg-c": {"1.0.0"}}
     for up in upgrades:
-        did, pkg, ver = up["deployment_id"], up["package"], up["version"]
-        assert (did, pkg) not in seen_pairs
-        seen_pairs.add((did, pkg))
+        did, eco, pkg, ver = up["deployment_id"], up["ecosystem"], up["package"], up["version"]
+        assert eco == "plain"
+        assert (did, eco, pkg) not in seen_pairs
+        seen_pairs.add((did, eco, pkg))
         dep = deployments[did]
         assert (7 % 7) in dep["windows"]
-        cur = {p["package"]: p["version"] for p in dep["packages"]}[pkg]
+        cur = {(p["ecosystem"], p["package"]): p["version"] for p in dep["packages"]}[(eco, pkg)]
         assert ver in released_map[pkg]
         assert _parse_ver(ver) > _parse_ver(cur)
 

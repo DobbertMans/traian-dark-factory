@@ -2,11 +2,22 @@
 
 - **Stage:** stage-2 (Track: exposure)
 - **Branch:** `seat/reviewer`
-- **Synced `origin/main`:** `1251f64b358fcba4b1e233bc27189c474f14c1df`
+- **Synced `origin/main`:** `df0e4186cdada6ad757464b9d4c4752b8fc17dcf`
 - **Done:**
-  - Synced `seat/reviewer` with Stage 2 kickoff `origin/main` (`1251f64b358fcba4b1e233bc27189c474f14c1df`) via `--no-ff`.
-  - Independently extracted 21 Stage 2 requirements (`R2-001`–`R2-021`) from `stage-2.md` into `stages/stage-2/requirements_reviewer.json`.
-- **In Progress:**
-  - Handing off `stages/stage-2/requirements_reviewer.json` to `@luca.tilea2206/lead` for reconciliation into `stages/stage-2/requirements.json`.
+  - Independently extracted 21 Stage 2 requirements (`R2-001`–`R2-021`) into `stages/stage-2/requirements_reviewer.json` (`5f0cc5c6be5e2db14b6b141b51c4122749f5aacf`).
+  - Phase 1 branch reviews:
+    - `seat/builder-core` @ `e730ec408a7b033767fd2ba47d2406381e9c563a`: **BRANCH_ACCEPT** (`dbdda02b`).
+    - `seat/tester`: `REJECT` on `1d3ea54f` (`61e5e4b4`), then **BRANCH_ACCEPT** on `a160b60e38b445647b59c1f2b43d416365ed0f62` (`c3b18d65`).
+    - `seat/builder-ui` @ `6c230e7cf1b203b8fb918265b53200381bd8cc18`: **BRANCH_ACCEPT** (`6a3951cd`).
+    - `seat/optimizer`: `REJECT` on `1ef8c94a` (`843dd85a`), then **BRANCH_ACCEPT** on `a97fefed262f40935ad9e96b405508fc7a631d5d` (`b06c25d8`).
+  - Phase 2 full integrated verification on `main` @ `df0e4186cdada6ad757464b9d4c4752b8fc17dcf`: **ACCEPT** (`stages/stage-2/verdict.json`):
+    - Hygiene & frozen `stage-1/` clean (`100644`, zero symlinks/nested `.git`, zero diff in `stage-1/`).
+    - Official isolated harness (`check_stage.py --track exposure --stage 2 --mode isolated`): `stage 1: pass (8/8)`, `stage 2: pass (12/12, upgrade from stage-1)`, `stage 3: fail (log redacted)`, `highest_contiguous: 2`, `claimed_stage: 2`, `next_stage_probe: suite=3 status=fail`.
+    - Black-box suite (`stage-2/tests_blackbox` against live Stage 1 + Stage 2 Docker containers with real SIGKILL restart & Stage 1->2 upgrade): **35 passed in 11.61s**.
+    - Standalone `crash_parallel_probe.py`: `parallel` 60/60 `200` (`p99=25.05ms`, `max=29.30ms`, `0` errors); `restart` SIGKILL `ok=true, recovery_ms=1813.52, state_preserved=true`.
+    - Playwright live UI verification at `1440x900` & `375x812`: `overflow=0px`, `ext_reqs=0`, `console_errs=0`, `page_errs=0`, full token/filter/refresh/row-cap checks passed.
+    - Containerized `tests_unit` (**5 passed**) and `tests_queries` (**84 passed**).
+    - Audited `world_2.py` benchmark spot-check matches `stage-2/bench/results.json` bit-for-bit (`seed=101` `0.4293`, `seed=102` `0.3738`, `audit=ok`).
+- **In Progress:** None.
 - **Next Step:**
-  - Perform Phase 1 branch reviews as `seat/builder-core` (Stage 2 bootstrap), `seat/tester`, `seat/builder-ui` (including Playwright UI verification at `375x812` and `1440x900`), and `seat/optimizer` hand off.
+  - Stand by for `@luca.tilea2206/lead` to close/tag `stage-2-final` and open Stage 3.

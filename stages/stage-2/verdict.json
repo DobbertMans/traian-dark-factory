@@ -1,0 +1,51 @@
+{
+  "stage": "stage-2",
+  "phase": "phase-2-integrated-verification",
+  "reviewed_branch": "main",
+  "reviewed_commit": "df0e4186cdada6ad757464b9d4c4752b8fc17dcf",
+  "decision": "ACCEPT",
+  "checks_run": [
+    {
+      "command": "git diff --stat stage-1-final..df0e4186cdada6ad757464b9d4c4752b8fc17dcf -- stage-1 && find stage-2 -name .git -o -type l && git ls-tree -r df0e4186cdada6ad757464b9d4c4752b8fc17dcf -- stage-2",
+      "exit_code": 0,
+      "output": "STAGE2_HYGIENE_CLEAN: zero diff in frozen stage-1/ vs stage-1-final; zero nested .git dirs; zero symlinks; all tracked files under stage-2/ are regular 100644 blobs; requirements.json and bench/results.json valid JSON."
+    },
+    {
+      "command": "/home/factory/starfield-buildathon-2026/.venv/bin/python /home/factory/seats/reviewer/repo/mandates/tools/check_stage.py --harness-dir /home/factory/starfield-buildathon-2026 --python /home/factory/starfield-buildathon-2026/.venv/bin/python --track exposure --repo /home/factory/seats/reviewer/repo --stage 2 --mode isolated --out /tmp/s2_check_stage_out",
+      "exit_code": 0,
+      "output": "stage 1: pass (8/8, 0 leaks, 0 fabrications); stage 2: pass (12/12, upgrade source stage-1, 0 leaks, 0 fabrications); stage 3: fail (log redacted); highest_contiguous: 2; claimed_stage: 2; overshoot: null; next_stage_probe: suite=3 status=fail."
+    },
+    {
+      "command": "docker build -t exposure-s1-p2 stage-1 && docker build -t exposure-s2-p2 stage-2 && pytest -v stage-2/tests_blackbox --base-url http://127.0.0.1:18092 --restart-cmd \"docker kill -s KILL exposure-s2-p2-run && docker start exposure-s2-p2-run\" --stage1-url http://127.0.0.1:18091",
+      "exit_code": 0,
+      "output": "35 passed in 11.61s (0 failed, 0 skipped), including live Stage 1 -> Stage 2 state export/import upgrade, abrupt SIGKILL restart persistence (yanks/freezes/ecosystems), Playwright dashboard flow & viewports, multi-ecosystem version ordering, yanks/freezes/slot-sharing, and concurrency/idempotency."
+    },
+    {
+      "command": "/home/factory/starfield-buildathon-2026/.venv/bin/python mandates/tools/crash_parallel_probe.py parallel --url http://127.0.0.1:18092/health --requests 60 --concurrency 12 --max-ms 2000",
+      "exit_code": 0,
+      "output": "statuses={\"200\": 60}, elapsed_s=0.074, latency_ms={p50: 10.59, p95: 24.45, p99: 25.05, max: 29.3}, error_count=0."
+    },
+    {
+      "command": "/home/factory/starfield-buildathon-2026/.venv/bin/python mandates/tools/crash_parallel_probe.py restart --health-url http://127.0.0.1:18092/health --state-url http://127.0.0.1:18092/_test/export --restart-cmd \"docker kill -s KILL exposure-s2-p2-run && docker start exposure-s2-p2-run\" --wait-timeout 20",
+      "exit_code": 0,
+      "output": "Seeded crane release/yank/freeze/scan/advisory state preserved verbatim across abrupt SIGKILL: {\"ok\": true, \"recovery_ms\": 1813.52, \"state_preserved\": true}."
+    },
+    {
+      "command": "Playwright live UI verification (verify_ui_s2.py) against integrated exposure-s2-p2-run at 1440x900 (desktop) and 375x812 (mobile)",
+      "exit_code": 0,
+      "output": "UI_OK desktop (1440x900): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; UI_OK mobile (375x812): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0. Verified pre-login hidden fleet, bad/non-ops token gating, valid tok-ops load across plain/heron/crane/wren (60 seeded exposures, 50-row cap & API order), 5-option exposures-ecosystem filter, dashboard-refresh filter persistence, and re-open clearing on non-ops token."
+    },
+    {
+      "command": "docker run --rm -v /home/factory/seats/reviewer/repo/stage-2:/src:ro -w /src exposure-s2-p2 sh -c \"pip install -q pytest httpx && pytest -q -o cache_dir=/tmp/pcache tests_unit && pytest -q -o cache_dir=/tmp/pcache tests_queries\"",
+      "exit_code": 0,
+      "output": "tests_unit: 5 passed, 3 warnings in 0.89s; tests_queries: 84 passed, 3 warnings in 9.13s."
+    },
+    {
+      "command": "/home/factory/starfield-buildathon-2026/.venv/bin/python spot_phase2.py (world_2.py + world_2.audit reproducibility check vs integrated stage-2/bench/results.json on seeds 101 & 102)",
+      "exit_code": 0,
+      "output": "PHASE2_BENCH_OK default seed=101: base=53325461 cand=22891338 ratio=0.4293 max_plan=0.0095s audit=ok; PHASE2_BENCH_OK default seed=102: base=53676761 cand=20063576 ratio=0.3738 max_plan=0.0102s audit=ok (exact bit-for-bit match with stage-2/bench/results.json)."
+    }
+  ],
+  "ui_check": "passed at 1440x900 (desktop) and 375x812 (mobile) against integrated Docker container: overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; all required data-testid elements, self-hosted assets, pre-login & non-ops/bad token gating, 5-option ecosystem filter, refresh persistence, and 50-row cap/order verified.",
+  "issues": []
+}
