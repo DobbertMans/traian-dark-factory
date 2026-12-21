@@ -1,0 +1,24 @@
+{
+  "workspace": "traian-dark-factory (3 Claude Code seats: builder-core, builder-ui, optimizer)",
+  "sessions": 15,
+  "models": {
+    "claude-opus-5-5": {
+      "input": 510,
+      "cache_write": 1126366,
+      "cache_read": 33907392,
+      "output": 162660,
+      "first": "2026-12-18T13:44:38.109Z",
+      "last": "2026-12-21T06:22:31.724Z",
+      "sessions": 5
+    },
+    "claude-sonnet-5-5": {
+      "input": 1378,
+      "cache_write": 1858394,
+      "cache_read": 91240370,
+      "output": 433062,
+      "first": "2026-12-19T23:14:14.614Z",
+      "last": "2026-12-21T06:09:48.495Z",
+      "sessions": 10
+    }
+  }
+}
