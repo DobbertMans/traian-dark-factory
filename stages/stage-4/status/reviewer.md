@@ -2,9 +2,24 @@
 
 - **Stage:** stage-4 (Track: exposure — Stage 4: revisions, late scans and accepted risk)
 - **Branch:** `seat/reviewer`
-- **Base `main` commit:** `0ddb733f2549b862702e24a4e5b00300c2e0bb6d`
+- **Synced `main` commit:** `3574ba1806fe19a6f455a369ba7556322d7eba9b`
+- **Final Stage 4 Verdict:** **ACCEPT** (`main` @ `3574ba1806fe19a6f455a369ba7556322d7eba9b`)
 - **Done:**
-  - Synced `seat/reviewer` with `origin/main` (`0ddb733f2549b862702e24a4e5b00300c2e0bb6d`, `--no-ff`).
-  - Delivered `stages/stage-4/requirements_reviewer.json` (`19` clauses, `R4-001`–`R4-019`) and corrected `R4-007` to cite exact `stage-1.md` §9 `fix_by` offsets (`severity >= 90`: `+7`, `70..89`: `+30`, `40..69`: `+90`, `< 40`: `+180`).
+  - Delivered `stages/stage-4/requirements_reviewer.json` (`19` clauses, `R4-001`–`R4-019`, `R4-007` fixed @ `ab4a00c97e3e2dbbdb0d1b318bfc7de464e2f8aa`).
+  - **Phase 1 Branch Reviews (all merged onto `main`):**
+    - `seat/builder-core` bootstrap @ `2c69b55a08df4e7deba33cc16969536cd6703f8a` -> **BRANCH_ACCEPT** (`8572624d62574a66b6d0fa551f026d6f284a3a9d`, updated `959cbb0b6395d1ce9f66af14b1b190c9e7fa1b75`).
+    - `seat/builder-core` optimization pass @ `df025c55bd698699a787be631a24d963b74a8ad1` -> **REJECT** (`bc8b6f840a6c29b0b188a45b4d29ed7f96e7af8d`; `test_scale.py` failed in Docker at `1.085–1.162s`).
+    - `seat/builder-ui` @ `d06095b9f512b792bc39115a497c5843fb5dee38` -> **BRANCH_ACCEPT** (`a3c70a2c1ec339390b458dca9bdcbb147942c8e8`).
+    - `seat/tester` @ `006989f53968ed1c0870a39d73b348ca19a61f1d` -> **BRANCH_ACCEPT** (`d74f782d3c43900df27b934a1a3a55f2607bce5e`).
+    - `seat/builder-core` latency fix @ `ebbf56429d6e228bfc5bc526b24621ea492f4980` -> **BRANCH_ACCEPT** (`d1f7cdcb849551b2b228a83e67295a9d5c096447`).
+    - `seat/optimizer` @ `752e37bd9f1890757ffe25631f3313293cfb6a02` -> **BRANCH_ACCEPT** (`79f7bc98ac8459183ee7c4b85deec4dd8ec9c552`).
+    - `seat/builder-core` read-speed follow-up @ `5a076c75279061cbb8b519be450282102e070bea` -> **BRANCH_ACCEPT** (`0c202fe6539d8e15e1e1b1b6d523499a948da00c`).
+  - **Phase 2 Full Stage 4 Integrated Verification (`main` @ `3574ba1806fe19a6f455a369ba7556322d7eba9b`) -> ACCEPT:**
+    - **Hygiene & Isolation:** Zero diff in `stage-1/`, `stage-2/`, `stage-3/` vs `stage-3-final`; 0 symlinks, submodules, or nested `.git`; `ZERO_EXTERNAL_URLS_OK` in `stage-4/app/`; every seat's owned files on `3574ba18` are byte-identical to their accepted commits.
+    - **`check_stage.py --track exposure --stage 4 --mode isolated`:** **PASS** — Stage 1 (`8/8`), Stage 2 (`12/12`, upgrade from `stage-1`), Stage 3 (`6/6`, upgrade from `stage-2`), Stage 4 (`6/6`, upgrade from `stage-3`), `0 leaks`, `0 fabrications`, `highest_contiguous=4`, `claimed_stage=4`, `share=1.0`.
+    - **Fresh Docker Build, Offline, Unit, & Query Suites:** Offline `--network none` with `PORT=8089`, `DATA_DIR=/data`, `API_KEY` -> `200 {"status":"ok"}`; `tests_unit` **15/15 OK** (`4.602s`; `test_known_diff` OK, `test_scale` worst `104ms`, `as_of+known` `73–78ms`); `tests_queries` **164/164 passed** (`16.87s`).
+    - **Concurrency & SIGKILL Probes:** `crash_parallel_probe.py parallel` (50c / 250 reqs) -> `250/250 HTTP 200`, `0 errors`, `p50=27.67ms`, `p99=55.08ms`, `max=61.83ms`; 50c auth `/summary?as_of=5&known=6` (200 reqs) -> `200/200 HTTP 200`, `p99=55.6ms`; abrupt `SIGKILL` restart preserved Stage 4 amended severity, acceptance, late scan, and bitemporal summary.
+    - **Full Live Black-Box + Playwright UI (`stage-4/tests_blackbox`):** **60 passed, 0 failed, 0 skipped in 18.52s** against live Stage 1/2/3/4 Docker containers with real `SIGKILL` `--restart-cmd` and headless Chromium Playwright at `1440x900` & `375x812` (0 external requests, 0 console/page errors, 0 horizontal overflow, Stage 4 accepted-risk & amendment UI verified).
+    - **Integrated Planner & Large-Quarter Latency:** `bench/check_rules.py 20000` -> **0 Rule 3/4 violations** (`4,020` worlds with upgrades); `results.json` `params == planner.DEFAULT` (tune mean `0.4527`, held mean `0.4018`); live HTTP `world_4.audit(days="all")` across all 4 profiles (`small` s301) -> **4/4 exact loss match & `audit=ok`** (`slowest 0.0518–0.0703s`); live HTTP `bench/read_latency.py --seed 201 --size large` (180d/300d/600a) -> **worst read `0.134s`** (`/summary as_of=90&known=108`), `POST /plans` p99 **`0.393s`** (`<< 1.0s`).
 - **Next Step:**
-  - Stand by for `@adrianed516/builder-core` Stage 4 bootstrap handoff for Phase 1 code review.
+  - Hand off final Stage 4 **ACCEPT** verdict commit to `@luca.tilea2206/lead` to merge verdict / tag `stage-4-final` and post the final factory report.
