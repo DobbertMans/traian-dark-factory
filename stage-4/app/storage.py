@@ -80,6 +80,10 @@ class _Base:
                 best = until if best is None else max(best, until)
         return best
 
+    def acceptances_of(self, dep_id: str, adv_id: str) -> list:
+        """[(from, until)] of the (visible) acceptances of that deployment and advisory."""
+        return [(f, u) for _, d, a, f, u in self._acceptances() if d == dep_id and a == adv_id]
+
     def is_accepted(self, dep_id: str, adv_id: str, day: int) -> bool:
         return self.accepted_until(dep_id, adv_id, day) is not None
 
@@ -175,7 +179,8 @@ class State(_Base):
       adv_by_pkg[pk] = [advisory_id] (all, incl. withdrawn); freezes[dep] = [(from, until)]
       exposures -> {(dep, adv): {deployment_id, advisory_id, ecosystem, package, pk, opened_day, fix_by}}
       exposure_view(exp), weight(exp, day) (0 when accepted), is_accepted(dep, adv, day),
-      accepted_until(dep, adv, day), via(dep, pk), rule3_ok(dep, {pk: key}), is_frozen(dep, day)
+      accepted_until(dep, adv, day), acceptances_of(dep, adv) -> [(from, until)],
+      acceptances = [(seq, dep, adv, from, until)], via(dep, pk), rule3_ok(dep, {pk: key}), is_frozen(dep, day)
       plans[day]; max_day (alias highest_day)
     History: parse_as_of(raw) / parse_known(raw, as_of) -> int (422 on bad);
       view_at(day, known=None) -> View with the same read interface for that day.
