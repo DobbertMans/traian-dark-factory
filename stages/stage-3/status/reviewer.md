@@ -2,10 +2,20 @@
 
 - **Stage:** stage-3 (Track: exposure)
 - **Branch:** `seat/reviewer`
-- **Synced `origin/main`:** `cd609a8b5d89884c5a5e2d5b87cb551ab267c41c`
+- **Synced `origin/main`:** `656ec2e3fb4505f4406707a5732a5a2bb26ccc2b`
 - **Done:**
-  - Synced `seat/reviewer` with Stage 3 base `origin/main` (`cd609a8b5d89884c5a5e2d5b87cb551ab267c41c`, `stage-2-final` frozen).
-  - Independently extracted 18 Stage 3 requirements (`R3-001`–`R3-018`) from `stage-3.md` into `stages/stage-3/requirements_reviewer.json`, covering release `requires` schema/validation/semantics, `via` top-level reachability (including cycles, diamonds, unsatisfied-requirement edges, and ecosystem isolation), Plan Rule 3 simultaneous co-upgrades & Rule 4 slot-completeness, `as_of` end-of-day queries/precedence/historical weights, Stage 2 -> Stage 3 upgrade & `as_of` floor, SIGKILL persistence, Dashboard UI continuity, and multi-profile `world_3.py` planner benchmarks.
+  - Independent Stage 3 requirements extraction (`5866b6b8`) -> merged into `stages/stage-3/requirements.json` (33 clauses).
+  - Phase 1 branch reviews (all `BRANCH_ACCEPT`): `seat/builder-core` (`fbe5dfbe`), `seat/tester` (`fb74c4a5`), `seat/builder-ui` (`719a928f`), `seat/optimizer` (`4462fbe8`, then fix re-review `879fc6df` on `c68d72df`).
+  - Phase 2 integrated verification on `main` @ `dfd55c89`: `REJECT` (`aaf7be28` — `tests_unit` final-slot shared-bundle failure in `planner.py`, resolved by `seat/optimizer` @ `c68d72df`).
+  - Phase 2 final integrated verification on `main` @ `656ec2e3fb4505f4406707a5732a5a2bb26ccc2b`: **ACCEPT** (`stages/stage-3/verdict.json`):
+    - Git & hygiene: zero diff in `stage-1/` vs `stage-1-final`, zero diff in `stage-2/` vs `stage-2-final`, 0 symlinks/submodules/nested `.git` dirs in `stage-3/`.
+    - `check_stage.py --track exposure --stage 3 --mode isolated`: `stage 1: pass (8/8)`, `stage 2: pass (12/12, upgrade stage-1)`, `stage 3: pass (6/6, upgrade stage-2)`, `stage 4: fail (log redacted)`, `highest_contiguous: 3`, `claimed_stage: 3`, `overshoot: null`.
+    - Docker `stage-3/tests_unit/`: **9 passed** in `1.36s`; `stage-3/tests_queries/`: **132 passed** in `13.92s`.
+    - Offline `--network none -e PORT=8099`: PASS; custom `-e PORT=8093` live startup in `737 ms`.
+    - Live Stage 1+2+3 `stage-3/tests_blackbox/` (with SIGKILL `--restart-cmd`): **45 passed** in `12.93s`.
+    - `crash_parallel_probe.py`: 50 concurrent / 200 reqs (`200/200`, `p99=36.02 ms`, `max=47.19 ms`, `error_count=0`); seeded Stage 3 SIGKILL restart (`ok=true`, `state_preserved=true`, `recovery_ms=1571.66 ms`).
+    - Headless Playwright UI (`1440x900` & `375x812`): `overflow=0px`, `ext_reqs=0`, `failed_reqs=0`, `console_errs=0`, `page_errs=0`, full Stage 2 contract + Stage 3 `Brought in by` (`.cell-via`) verified.
+    - Live Docker HTTP `world_3.World` + `world_3.audit(days="all")`: `standard`/101 `113975459` (`0.0000%` diff, `plan_p99=0.2903s`, `audit=OK`), `staggered`/102 `117533657` (`0.0000%` diff, `plan_p99=0.2117s`, `audit=OK`), `shared`/102 `115942939` (`0.0000%` diff, `plan_p99=0.2727s`, `audit=OK`).
 - **In Progress:** None.
 - **Next Step:**
-  - Stand by for `@luca.tilea2206/lead` to merge `requirements_reviewer.json` + `requirements_tester.json` into `stages/stage-3/requirements.json`, then run Phase 1 branch reviews starting with `seat/builder-core` Stage 3 bootstrap.
+  - Stage 3 accepted; standing by for `@lead` to tag `stage-3-final` and open Stage 4.
