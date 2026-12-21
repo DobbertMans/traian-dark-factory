@@ -396,6 +396,23 @@ class Planner:
                 break
             self.apply(pick)
             stale.add(pick.dep)
+        # the last slot may have opened units others can join for nothing
+        for _ in range(3):
+            for dep in stale:
+                self.deps[dep].bundles = self.gen(self.deps[dep], 0)
+            stale = set()
+            for dep in sorted(self.deps):
+                D = self.deps[dep]
+                best = None
+                for b in D.bundles:
+                    if b.gain > 0 and b.plain == 0 and not self.needed_of(b):
+                        if best is None or b.gain > best.gain:
+                            best = b
+                if best is not None:
+                    self.apply(best)
+                    stale.add(dep)
+            if not stale:
+                break
         for dep in stale:
             self.deps[dep].bundles = []
         # ---- phase 2: rule 4, exact
