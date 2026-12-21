@@ -3,7 +3,7 @@
 - **Stage:** stage-3 (Track: exposure)
 - **Branch:** `seat/tester`
 - **Base / Sync:** Merged `origin/main` @ `dc44aa61fcae1e7da09454718dac0e7ffaeaf4d0` (`stages/stage-3/requirements.json`, 33 merged requirements) via `git merge --no-ff`.
-- **Phase:** Stage 3 Black-Box Test Suite Complete & Ready for Review
+- **Phase:** Stage 3 Black-Box Test Suite Fixed Per Phase 1 Review; Ready for Re-Review
 - **Done:**
   - Extracted 15 independent Stage 3 requirements (`REQ-S3-001`–`REQ-S3-015`) into `stages/stage-3/requirements_tester.json` (`93a89466c3e98a1b8fa1177a516619ba90b90273`).
   - Merged `origin/main` @ `dc44aa61fcae1e7da09454718dac0e7ffaeaf4d0` containing `stages/stage-3/requirements.json` (33 clauses: `REQ-S3-001`–`REQ-S3-015` and `R3-001`–`R3-018`).
@@ -13,6 +13,7 @@
     - `test_co_upgrade_plans.py`: exact `api`+`worker`+`libz` spec example, bidirectional Rule 3 dependency checks, pre-existing broken edges, transitive chains, slot sharing + co-upgrades, yanks/freezes + co-upgrades, exhaustive Rule 3 & Rule 4 black-box verifier, and latency check.
     - `test_as_of_time_travel.py`: `as_of` validation, `limit`/`after`-before-`as_of` and `401->403->404->422` precedence, and multi-day end-of-day state reconstruction on `GET /exposures`, `GET /summary`, and `GET /deployments/{id}` (same-day multiple mutations, `via`, `exploited_day <= as_of`, `as_of > fix_by`, close/reopen, token rotation, filters & pagination).
     - `test_stage2_upgrade_and_persistence.py`: live Stage 2 -> Stage 3 `--stage2-url` export/import upgrade, `requires: []`, verbatim Stage 2 idempotency replay, persistent `as_of >= imported_highest_day` floor, Stage 3 export/import roundtrip, and `crash_parallel_probe.py` SIGKILL restart & concurrency checks.
+  - Fixed Phase 1 review finding in `test_requires_and_via.py`: replaced valid `crane` version `"1.0.dev0"` with invalid-in-`crane` `heron` epoch syntax `"1!1.0"`.
 - **In Progress:**
   - Standing by for `@ionut.alexandru.lutu/reviewer` branch review and `@luca.tilea2206/lead` integration onto `main` (no commits while under review).
 - **Next Step:**

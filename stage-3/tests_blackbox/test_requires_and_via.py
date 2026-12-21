@@ -75,12 +75,12 @@ def test_release_requires_schema_validation_and_precedence(
             {"package": "libz", "range": {"introduced": "1.0.0", "fixed": "2.0.0"}},
             {"package": "libz", "range": {"introduced": "2.0.0", "fixed": "3.0.0"}},
         ]},
-        # Version syntax wrong for release's ecosystem (wren pre-release in plain; heron suffix in crane)
+        # Version syntax wrong for release's ecosystem (wren pre-release in plain; heron epoch '!' in crane)
         {"ecosystem": "plain", "package": "badp", "version": "1.0.0", "day": 3, "requires": [
             {"package": "libz", "range": {"introduced": "1.0.0-rc1", "fixed": "2.0.0"}},
         ]},
         {"ecosystem": "crane", "package": "badc", "version": "1.0", "day": 3, "requires": [
-            {"package": "libz", "range": {"introduced": "1.0.dev0", "fixed": "2.0"}},
+            {"package": "libz", "range": {"introduced": "1!1.0", "fixed": "2.0"}},
         ]},
         # > 64 chars version in requires range
         {"ecosystem": "wren", "package": "badlen", "version": "1.0.0", "day": 3, "requires": [
