@@ -164,7 +164,13 @@ class View(_Base):
                 self.advisories[aid] = a
         self.exposures = {}
         for did in st.deployments:
-            for aid, start, end in st.timeline(did, L):
+            # Entries accepted at or after the `known` cutoff L all have day > known >= D, except
+            # late scans. So unless this deployment has such a scan dated <= D, what is visible at
+            # the end of D is the same in the limited and the full timeline: reuse the cached one.
+            lim = L
+            if L != INF and not any(sd <= D and seq >= L for sd, seq, _, _ in st.dep_scans[did]):
+                lim = INF
+            for aid, start, end in st.timeline(did, lim):
                 if start[0] <= D and (end is None or end[0] > D) and aid in self.advisories:
                     adv = self.advisories[aid]
                     self.exposures[(did, aid)] = {
