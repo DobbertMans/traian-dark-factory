@@ -1,4 +1,4 @@
-"""Shared fixtures and black-box HTTP client for Stage 3 exposure tests."""
+"""Shared fixtures and black-box HTTP client for Stage 4 exposure tests."""
 from __future__ import annotations
 
 import contextlib
@@ -131,7 +131,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--stage2-url",
         action="store",
         default=os.environ.get("STAGE2_BASE_URL") or "",
-        help="Optional base URL of a running Stage 2 service for Stage 2->3 upgrade tests.",
+        help="Optional base URL of a running Stage 2 service for Stage 2->3/4 upgrade tests.",
+    )
+    parser.addoption(
+        "--stage3-url",
+        action="store",
+        default=os.environ.get("STAGE3_BASE_URL") or "",
+        help="Optional base URL of a running Stage 3 service for Stage 3->4 upgrade tests.",
     )
 
 
@@ -262,6 +268,11 @@ def stage1_url(request: pytest.FixtureRequest) -> str:
 @pytest.fixture(scope="session")
 def stage2_url(request: pytest.FixtureRequest) -> str:
     return str(request.config.getoption("--stage2-url")).strip().rstrip("/")
+
+
+@pytest.fixture(scope="session")
+def stage3_url(request: pytest.FixtureRequest) -> str:
+    return str(request.config.getoption("--stage3-url")).strip().rstrip("/")
 
 
 @pytest.fixture(scope="session")
