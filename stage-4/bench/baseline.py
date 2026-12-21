@@ -4,7 +4,7 @@ from app.planner import Bundle, Planner, fix_by, Params
 
 
 def baseline(view, day, slots, params=None):
-    P = Planner(view, day, slots, Params())
+    P = Planner(view, day, slots, Params(fail_aware=False, pend_aware=False, accept_soft=False))
     P.setup()
     adv_of = view.advisories
 
@@ -16,7 +16,9 @@ def baseline(view, day, slots, params=None):
         return crit * a.severity * (10 if exploited else 1) * (5 if day > fix_by(opened, a.severity) else 1)
 
     rows = sorted(((-weight(dep, adv), dep, adv) for (dep, adv) in view.exposures
-                   if dep in P.deps and adv_of[adv].package in P.deps[dep].exps), key=lambda r: r)
+                   if dep in P.deps and adv_of[adv].package in P.deps[dep].exps
+                   and not adv_of[adv].withdrawn
+                   and not (view.accepted.get((dep, adv), -1) >= day)), key=lambda r: r)
 
     def make(D, chosen):
         units = frozenset((pk, vk) for pk, vk in chosen.items() if pk[0] != "plain")
