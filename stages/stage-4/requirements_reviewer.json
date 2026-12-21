@@ -64,8 +64,8 @@
       "category": "data_model",
       "priority": "must",
       "summary": "Dynamic Rule 5 fix_by and risk weight driven by advisory severity on the day read",
-      "details": "Rule 5 is restated: an exposure's 'fix_by' is its 'opened_day' plus the §9 SLA days (critical >=80: +7, high 50..79: +14, medium 20..49: +30, low 1..19: +90) corresponding to the advisory's 'severity' on the day read (the highest accepted 'day' for current queries, or 'as_of' for historical queries). Amending an advisory's severity moves 'fix_by' forward or backward for reads on or after the amendment day (which can immediately flip 'overdue' true or false) while leaving historical reads at earlier 'as_of' days governed by the earlier severity. Summary risk weights (§11) similarly use the advisory's severity and dynamic overdue/exploited status on the day read.",
-      "verification": "Open an exposure under severity 40 (+30d), amend to severity 85 (+7d) on day 12, then amend to severity 25 (+30d) on day 15; verify fix_by, overdue, and GET /summary risk on day 10 (as_of=10), day 12 (as_of=12), and day 15 (current and as_of=15)."
+      "details": "Rule 5 is restated: an exposure's 'fix_by' is its 'opened_day' plus the §9 SLA days (severity >=90: +7, 70..89: +30, 40..69: +90, <40: +180) corresponding to the advisory's 'severity' on the day read (the highest accepted 'day' for current queries, or 'as_of' for historical queries). Amending an advisory's severity moves 'fix_by' forward or backward for reads on or after the amendment day (which can immediately flip 'overdue' true or false) while leaving historical reads at earlier 'as_of' days governed by the earlier severity. Summary risk weights (§11) similarly use the advisory's severity and dynamic overdue/exploited status on the day read.",
+      "verification": "Open an exposure under severity 50 (+90d), amend to severity 92 (+7d) on day 12, then amend to severity 75 (+30d) on day 15; verify fix_by, overdue, and GET /summary risk on day 10 (as_of=10), day 12 (as_of=12), and day 15 (current and as_of=15)."
     },
     {
       "id": "R4-008",
