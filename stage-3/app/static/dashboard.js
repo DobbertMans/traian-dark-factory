@@ -58,6 +58,7 @@
       cell(row, 'Advisory', x.advisory_id, null, 'cell-id');
       cell(row, 'Package', x.ecosystem + ' ' + x.package, id + '-package');
       cell(row, 'Version', x.version, id + '-version', 'cell-version');
+      cell(row, 'Brought in by', (x.via && x.via.length) ? x.via.join(', ') : 'none', null, 'cell-via');
       cell(row, 'Fix by (day)', x.fix_by, id + '-due', 'cell-due');
       var state = stateOf(x);
       var badge = cell(row, 'State', state, id + '-state', 'badge');

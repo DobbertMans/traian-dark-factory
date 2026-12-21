@@ -1,0 +1,46 @@
+{
+  "stage": "stage-3",
+  "phase": "phase-2-integrated-verification",
+  "reviewed_branch": "main",
+  "reviewed_commit": "656ec2e3fb4505f4406707a5732a5a2bb26ccc2b",
+  "decision": "ACCEPT",
+  "checks_run": [
+    {
+      "command": "git diff stage-1-final..656ec2e3fb4505f4406707a5732a5a2bb26ccc2b -- stage-1 && git diff stage-2-final..656ec2e3fb4505f4406707a5732a5a2bb26ccc2b -- stage-2 && find stage-3 -name .git -o -type l",
+      "exit_code": 0,
+      "output": "HYGIENE_AND_SYNC_OK: zero diff in stage-1/ vs stage-1-final, zero diff in stage-2/ vs stage-2-final, 0 symlinks/submodules/nested .git dirs in stage-3/."
+    },
+    {
+      "command": "/home/factory/starfield-buildathon-2026/.venv/bin/python /home/factory/seats/reviewer/repo/mandates/tools/check_stage.py --harness-dir /home/factory/starfield-buildathon-2026 --python /home/factory/starfield-buildathon-2026/.venv/bin/python --track exposure --repo /home/factory/seats/reviewer/repo --stage 3 --mode isolated --out /tmp/s3_final_check_out",
+      "exit_code": 0,
+      "output": "stage 1: pass (8/8, 0 leaks, 0 fabrications); stage 2: pass (12/12, upgrade source stage-1, 0 leaks, 0 fabrications); stage 3: pass (6/6, upgrade source stage-2, 0 leaks, 0 fabrications); stage 4: fail (log redacted); highest_contiguous: 3; claimed_stage: 3; overshoot: null; next_stage_probe: suite=4 status=fail."
+    },
+    {
+      "command": "docker build stage-1/2/3 && docker run --rm -v /home/factory/seats/reviewer/repo/stage-3:/src:ro -w /src exposure-s3-final sh -c 'pip install -q pytest httpx && pytest -q -o cache_dir=/tmp/pcache tests_unit && pytest -q -o cache_dir=/tmp/pcache tests_queries'",
+      "exit_code": 0,
+      "output": "tests_unit: 9 passed, 3 warnings in 1.36s; tests_queries: 132 passed, 3 warnings in 13.92s."
+    },
+    {
+      "command": "Offline --network none -e PORT=8099 check + live Stage 1/2/3 containers (-e PORT=8093) + pytest -q stage-3/tests_blackbox --base-url http://127.0.0.1:18093 --stage1-url http://127.0.0.1:18091 --stage2-url http://127.0.0.1:18092 --restart-cmd 'docker kill -s SIGKILL exposure-s3-fin && docker start exposure-s3-fin'",
+      "exit_code": 0,
+      "output": "OFFLINE_NETWORK_NONE_PORT_8099_OK; LIVE_STARTUP_MS=737; tests_blackbox: 45 passed in 12.93s (0 failed, 0 skipped)."
+    },
+    {
+      "command": "mandates/tools/crash_parallel_probe.py parallel (--concurrency 50 --requests 200 --max-ms 1000) & restart (--state-url /_test/export, SIGKILL)",
+      "exit_code": 0,
+      "output": "parallel: statuses={\"200\": 200}, elapsed_s=0.214, latency_ms={p50: 15.43, p95: 31.67, p99: 36.02, max: 47.19}, error_count=0. restart (seeded Stage 3 requires/via/scan/advisories/plan): {\"ok\": true, \"recovery_ms\": 1571.66, \"state_preserved\": true}."
+    },
+    {
+      "command": "Headless Playwright UI verification on GET /dashboard against exposure-s3-final at desktop (1440x900) and mobile (375x812)",
+      "exit_code": 0,
+      "output": "UI_FINAL_OK desktop (1440x900): overflow=0px, ext_reqs=0, failed_reqs=0, console_errs=0, page_errs=0, via=['none', 'api, worker', 'solo']; UI_FINAL_OK mobile (375x812): overflow=0px, ext_reqs=0, failed_reqs=0, console_errs=0, page_errs=0, via=['none', 'api, worker', 'solo']; PLAYWRIGHT_FINAL_ALL_OK."
+    },
+    {
+      "command": "Live Docker HTTP world_3.World + world_3.audit(days='all') on exposure-s3-final (standard/101 & staggered/102) + shared/102 & check_rules.py (20k worlds) verified on identical planner @ c68d72df",
+      "exit_code": 0,
+      "output": "FINAL_HTTP standard default seed=101: cand=113975459 (reported=113975459, diff=0.0000%), plan_p50=0.1863s, plan_p99=0.2903s, slowest=0.2903s, audit=OK; FINAL_HTTP staggered default seed=102: cand=117533657 (reported=117533657, diff=0.0000%), plan_p50=0.0847s, plan_p99=0.2117s, slowest=0.2117s, audit=OK; shared default seed=102 (c68d72df): cand=115942939 (diff=0.0000%), plan_p99=0.2727s, audit=OK; bench/check_rules.py 20000: 0 violations."
+    }
+  ],
+  "ui_check": "PASS — headless Chromium Playwright verified on integrated exposure-s3-final at 1440x900 (desktop) and 375x812 (mobile): 0px horizontal overflow, 0 external/failed requests, 0 console/page errors, ops/non-ops token gating, ecosystem filter + refresh persistence, and Stage 3 'Brought in by' (.cell-via) rendering.",
+  "issues": []
+}

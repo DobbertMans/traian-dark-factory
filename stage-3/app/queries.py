@@ -47,9 +47,12 @@ def _parse_after(raw):
     return (parts[0], parts[1])
 
 
-def get_deployment(state, caller, deployment_id) -> dict:
+def get_deployment(state, caller, deployment_id, as_of=None) -> dict:
     from .mutations import deployment_view
-    return {"deployment": deployment_view(_visible_deployment(state, caller, deployment_id))}
+    dep = _visible_deployment(state, caller, deployment_id)
+    if as_of is not None:
+        dep = state.view_at(state.parse_as_of(as_of)).deployments[deployment_id]
+    return {"deployment": deployment_view(dep)}
 
 
 def get_advisory(state, caller, advisory_id) -> dict:
@@ -60,7 +63,7 @@ def get_advisory(state, caller, advisory_id) -> dict:
     return {"advisory": advisory_view(adv)}
 
 
-def list_exposures(state, caller, deployment_id, limit, after, ecosystem=None) -> dict:
+def list_exposures(state, caller, deployment_id, limit, after, ecosystem=None, as_of=None) -> dict:
     # Ids first (§4), then the values of the remaining query parameters.
     if deployment_id is not None:
         _visible_deployment(state, caller, deployment_id)
@@ -68,6 +71,8 @@ def list_exposures(state, caller, deployment_id, limit, after, ecosystem=None) -
     cursor = _parse_after(after)
     if ecosystem is not None and ecosystem not in ("plain", "wren", "heron", "crane"):
         raise _invalid("unknown ecosystem")
+    if as_of is not None:
+        state = state.view_at(state.parse_as_of(as_of))
 
     team_only = caller.role == "team"
     deployments = state.deployments
@@ -90,7 +95,9 @@ def list_exposures(state, caller, deployment_id, limit, after, ecosystem=None) -
     }
 
 
-def get_summary(state, caller) -> dict:
+def get_summary(state, caller, as_of=None) -> dict:
+    if as_of is not None:
+        state = state.view_at(state.parse_as_of(as_of))
     day = state.max_day
     open_exposures = overdue = exploited_open = risk = 0
     for exp in state.exposures.values():
