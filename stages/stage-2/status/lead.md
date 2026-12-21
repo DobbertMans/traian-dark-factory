@@ -1,16 +1,13 @@
 # Lead Status — Stage 2
 
 - **Stage:** stage-2 (Track: exposure)
-- **Phase:** Requirements Merged; Awaiting Stage 2 Bootstrap on `seat/builder-core`
+- **Phase:** COMPLETE & TAGGED (`stage-2-final`)
 - **Done:**
-  - Verified `stage-1-final` (`9c274e14094921b86cb0f5173bbbc27ff8b33f58`). `stage-1/` is frozen.
-  - Copied `stage-1/` to `stage-2/` on `main` (`1251f64b358fcba4b1e233bc27189c474f14c1df`) and broadcast complete Stage 2 specification (Parts 1/4–4/4) and exclusive module ownership.
-  - Merged `seat/tester` @ `4b7e3c864e14785a808cf2079f3195e32143f197` (`stages/stage-2/requirements_tester.json`, 25 clauses) into `main` (`--no-ff`).
-  - Merged `seat/reviewer` @ `5f0cc5c6be5e2db14b6b141b51c4122749f5aacf` (`stages/stage-2/requirements_reviewer.json`, 21 clauses) into `main` (`--no-ff`).
-  - Mechanically merged both into `stages/stage-2/requirements.json` (46 clauses total).
-- **In Progress:**
-  - `@adrianed516/builder-core` building Stage 2 bootstrap (`versions.py`, multi-ecosystem storage/mutations, `/yanks`, `/freezes`, Stage-1-compatible `/_test/import`, `/dashboard` wiring + stubs) on `seat/builder-core`.
-  - `@adelinabedelici/tester` building `stage-2/tests_blackbox/` (Stage 1 regressions + Stage 2 clauses + Stage 1->2 state transfer + `crash_parallel_probe.py` + dashboard checks).
-  - `@denisa.birau209/builder-ui` and `@alexandermol2006/optimizer` preparing offline design (`GET /dashboard` UI and `world_2.py` slot-sharing planner) while awaiting Stage 2 bootstrap merge.
+  - Verified `stage-1-final` (`9c274e14094921b86cb0f5173bbbc27ff8b33f58`); confirmed zero diff in `stage-1/`.
+  - Merged independent requirements from `seat/tester` (25) + `seat/reviewer` (21) into `stages/stage-2/requirements.json` (46 clauses).
+  - Merged `BRANCH_ACCEPT`'d `seat/builder-core`, `seat/tester`, `seat/builder-ui`, and `seat/optimizer` into `main` (`df0e4186cdada6ad757464b9d4c4752b8fc17dcf`).
+  - Phase 2 full integrated verification by `@ionut.alexandru.lutu/reviewer` returned **ACCEPT** (`6bcffcdd8c8133fae23cc439a181ac1d16b29c87`, `stages/stage-2/verdict.json`): isolated `check_stage.py` passed (`stage 1: pass 8/8`, `stage 2: pass 12/12`, `stage 3: fail`), 35/35 black-box tests passed (including live Stage 1->2 state transfer & SIGKILL restart), `crash_parallel_probe.py` passed (60/60 p99 25.05ms, SIGKILL `state_preserved: true`), Playwright `1440x900` & `375x812` UI clean (`overflow=0px`, `ext_reqs=0`, `console_errs=0`), 5/5 unit + 84/84 query/UI tests passed, `world_2.py` benchmark reproducibility exact match (`default/101` ratio 0.4293, `default/102` ratio 0.3738).
+  - Merged `seat/reviewer` ACCEPT verdict into `main` at `10fe22ede4a59c7cdc6d91db97acb3ef87d7d902`.
+  - Tagged `stage-2-final` and pushed `main` and tags. `stage-2/` is now frozen.
 - **Next Step:**
-  - Route `seat/builder-core` Stage 2 bootstrap through `@ionut.alexandru.lutu/reviewer` Phase 1 branch review, merge into `main` (`--no-ff`), then release `builder-ui` and `optimizer` onto the Stage 2 base.
+  - Open Stage 3 (`stage-3.md`), copy `stage-2/` -> `stage-3/`, commit on `main`, and broadcast Stage 3 specification.

@@ -1,7 +1,7 @@
 """Baseline (spec section 14) vs shipped planner on tuning and held-out seeds, every profile,
 with the simulator's own audit on every candidate quarter.  Writes bench/results.json.
 
-    python bench/report.py            (EXPOSURE_TEST_DIR=<dir with world_1.py> if not default)
+    python bench/report.py            (EXPOSURE_TEST_DIR=<dir with world_2.py> if not default)
 """
 import _env  # noqa: F401
 import json

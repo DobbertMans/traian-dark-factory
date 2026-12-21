@@ -43,17 +43,28 @@ class Api:
         assert r.status_code in (200, 201), r.text
         return r.json()
 
-    def release(self, package, version, day=0):
-        return self.ok("/releases", "feed", {"package": package, "version": version, "day": day})
+    def release(self, package, version, day=0, ecosystem=None):
+        body = {"package": package, "version": version, "day": day}
+        if ecosystem:
+            body["ecosystem"] = ecosystem
+        return self.ok("/releases", "feed", body)
 
-    def advisory(self, advisory_id, package, ranges, severity, day, likelihood=100):
-        return self.ok("/advisories", "feed", {"advisory_id": advisory_id, "package": package,
-                                                "ranges": ranges, "severity": severity,
-                                                "likelihood": likelihood, "day": day})
+    def advisory(self, advisory_id, package, ranges, severity, day, likelihood=100, ecosystem=None):
+        body = {"advisory_id": advisory_id, "package": package, "ranges": ranges,
+                "severity": severity, "likelihood": likelihood, "day": day}
+        if ecosystem:
+            body["ecosystem"] = ecosystem
+        return self.ok("/advisories", "feed", body)
 
     def scan(self, deployment_id, packages, day):
-        return self.ok(f"/deployments/{deployment_id}/scans", "scanner",
-                       {"day": day, "packages": [{"package": p, "version": v} for p, v in packages]})
+        """packages: (package, version) or (package, version, ecosystem) tuples."""
+        entries = []
+        for p in packages:
+            entry = {"package": p[0], "version": p[1]}
+            if len(p) > 2:
+                entry["ecosystem"] = p[2]
+            entries.append(entry)
+        return self.ok(f"/deployments/{deployment_id}/scans", "scanner", {"day": day, "packages": entries})
 
 
 @pytest.fixture
