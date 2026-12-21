@@ -63,7 +63,16 @@ def get_advisory(state, caller, advisory_id) -> dict:
     return {"advisory": advisory_view(adv)}
 
 
-def list_exposures(state, caller, deployment_id, limit, after, ecosystem=None, as_of=None) -> dict:
+def _historical(state, as_of, known):
+    """as_of then known (§Reading what was known); returns the state to read."""
+    day = state.parse_as_of(as_of) if as_of is not None else None
+    if known is not None:
+        k = state.parse_known(known, day)
+        return state.view_at(day, k)
+    return state if day is None else state.view_at(day)
+
+
+def list_exposures(state, caller, deployment_id, limit, after, ecosystem=None, as_of=None, known=None) -> dict:
     # Ids first (§4), then the values of the remaining query parameters.
     if deployment_id is not None:
         _visible_deployment(state, caller, deployment_id)
@@ -71,8 +80,7 @@ def list_exposures(state, caller, deployment_id, limit, after, ecosystem=None, a
     cursor = _parse_after(after)
     if ecosystem is not None and ecosystem not in ("plain", "wren", "heron", "crane"):
         raise _invalid("unknown ecosystem")
-    if as_of is not None:
-        state = state.view_at(state.parse_as_of(as_of))
+    state = _historical(state, as_of, known)
 
     team_only = caller.role == "team"
     deployments = state.deployments
@@ -95,14 +103,13 @@ def list_exposures(state, caller, deployment_id, limit, after, ecosystem=None, a
     }
 
 
-def get_summary(state, caller, as_of=None) -> dict:
-    if as_of is not None:
-        state = state.view_at(state.parse_as_of(as_of))
+def get_summary(state, caller, as_of=None, known=None) -> dict:
+    state = _historical(state, as_of, known)
     day = state.max_day
     open_exposures = overdue = exploited_open = risk = 0
     for exp in state.exposures.values():
         open_exposures += 1
-        if day > exp["fix_by"]:
+        if day > exp["fix_by"] and not state.is_accepted(exp["deployment_id"], exp["advisory_id"], day):
             overdue += 1
         if state.advisories[exp["advisory_id"]]["exploited_day"] is not None:
             exploited_open += 1

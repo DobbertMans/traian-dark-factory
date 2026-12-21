@@ -10,7 +10,7 @@
                                },
                     "reviewer":  {
                                      "file":  "stages/stage-4/requirements_reviewer.json",
-                                     "commit":  "6e3d3cd83a0868d470e9e0ad703c938bb1a28cd3",
+                                     "commit":  "ab4a00c97e3e2dbbdb0d1b318bfc7de464e2f8aa",
                                      "count":  19
                                  }
                 },
@@ -294,8 +294,8 @@
                              "category":  "data_model",
                              "priority":  "must",
                              "summary":  "Dynamic Rule 5 fix_by and risk weight driven by advisory severity on the day read",
-                             "details":  "Rule 5 is restated: an exposure\u0027s \u0027fix_by\u0027 is its \u0027opened_day\u0027 plus the §9 SLA days (critical \u003e=80: +7, high 50..79: +14, medium 20..49: +30, low 1..19: +90) corresponding to the advisory\u0027s \u0027severity\u0027 on the day read (the highest accepted \u0027day\u0027 for current queries, or \u0027as_of\u0027 for historical queries). Amending an advisory\u0027s severity moves \u0027fix_by\u0027 forward or backward for reads on or after the amendment day (which can immediately flip \u0027overdue\u0027 true or false) while leaving historical reads at earlier \u0027as_of\u0027 days governed by the earlier severity. Summary risk weights (§11) similarly use the advisory\u0027s severity and dynamic overdue/exploited status on the day read.",
-                             "verification":  "Open an exposure under severity 40 (+30d), amend to severity 85 (+7d) on day 12, then amend to severity 25 (+30d) on day 15; verify fix_by, overdue, and GET /summary risk on day 10 (as_of=10), day 12 (as_of=12), and day 15 (current and as_of=15)."
+                             "details":  "Rule 5 is restated: an exposure\u0027s \u0027fix_by\u0027 is its \u0027opened_day\u0027 plus the §9 SLA days (severity \u003e=90: +7, 70..89: +30, 40..69: +90, \u003c40: +180) corresponding to the advisory\u0027s \u0027severity\u0027 on the day read (the highest accepted \u0027day\u0027 for current queries, or \u0027as_of\u0027 for historical queries). Amending an advisory\u0027s severity moves \u0027fix_by\u0027 forward or backward for reads on or after the amendment day (which can immediately flip \u0027overdue\u0027 true or false) while leaving historical reads at earlier \u0027as_of\u0027 days governed by the earlier severity. Summary risk weights (§11) similarly use the advisory\u0027s severity and dynamic overdue/exploited status on the day read.",
+                             "verification":  "Open an exposure under severity 50 (+90d), amend to severity 92 (+7d) on day 12, then amend to severity 75 (+30d) on day 15; verify fix_by, overdue, and GET /summary risk on day 10 (as_of=10), day 12 (as_of=12), and day 15 (current and as_of=15)."
                          },
                          {
                              "source":  "reviewer",
