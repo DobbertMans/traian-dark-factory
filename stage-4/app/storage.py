@@ -15,6 +15,7 @@ read-only snapshot of a day as known at the end of day `known`.
 from __future__ import annotations
 
 import bisect
+import heapq
 import json
 import os
 import sqlite3
@@ -24,6 +25,13 @@ from typing import Any, Optional
 from .models import fix_by_offset
 
 INF = float("inf")
+
+
+_AFFECTS_MEMO: dict = {}
+
+
+def _moment(e):
+    return (e[0], e[1])
 
 
 class _Base:
@@ -227,6 +235,7 @@ class State(_Base):
         self.min_known_day = 0
         self._timelines: dict = {}
         self._ltimelines: dict = {}
+        self._pk_ev: dict = {}
         self.pk_seq: dict = {}         # pk -> highest seq of an advisory event for it
         self.dep_pkgs_ever: dict = {}  # did -> {pk ever scanned}
         self._dirty: set = set()
@@ -243,7 +252,17 @@ class State(_Base):
         self._now = None
         return self.seq
 
+    def _pk_events(self, pk) -> list:
+        """All advisory events of a package's advisories, sorted by moment (cached)."""
+        evs = self._pk_ev.get(pk)
+        if evs is None:
+            evs = sorted(((ev[0], ev[1], 1, (aid, ev)) for aid in self.adv_by_pkg.get(pk, ())
+                          for ev in self.adv_events[aid]), key=_moment)
+            self._pk_ev[pk] = evs
+        return evs
+
     def touch_pkg(self, pk) -> None:
+        self._pk_ev.pop(pk, None)
         self.pk_seq[pk] = self.seq
         self._dirty |= self.pkg_ever.get(pk, set())
 
@@ -300,52 +319,73 @@ class State(_Base):
                          [self.pk_seq.get(pk, 0) for pk in self.dep_pkgs_ever.get(did, ())] + [0])
             if newest < L:
                 return self.timeline(did, INF)
-        events = []
+        scans = []
         pks = set()
         for day, seq, pk, _ in self.dep_scans[did]:
             if seq < L:
-                events.append((day, seq, 0, pk))
+                scans.append((day, seq, 0, pk))
                 pks |= set(pk)
-        for pk in pks:
-            for aid in self.adv_by_pkg.get(pk, ()):
-                for ev in self.adv_events[aid]:
-                    if ev[1] < L:
-                        events.append((ev[0], ev[1], 1, (aid, ev)))
-        events.sort(key=lambda e: (e[0], e[1]))
+        if not scans:
+            out = []
+            if L == INF:
+                self._timelines[did] = out
+                self._dirty.discard(did)
+            return out
+        scans.sort(key=_moment)
+        streams = [scans] + [self._pk_events(pk) for pk in pks]
+        merged = heapq.merge(*streams, key=_moment)
+        events = merged if L == INF else (e for e in merged if e[1] < L)
         cur: dict = {}
-        advst: dict = {}
+        advst: dict = {}       # aid -> (ranges, active)
         opened: dict = {}
         out = []
+        memo = _AFFECTS_MEMO   # (id-stable ranges tuple, version) -> bool
+        adv_by_pkg = self.adv_by_pkg
 
-        def check(aid, moment):
-            st = advst.get(aid)
-            pk = self.advisories[aid]["pk"]
-            holds = (st is not None and st[1] and pk in cur
-                     and any(self.in_range(cur[pk], r) for r in st[0]))
-            if holds and aid not in opened:
-                opened[aid] = moment
-            elif not holds and aid in opened:
-                out.append((aid, opened.pop(aid), moment))
+        def holds(st, v):
+            r = st[0]
+            key = (r, v)
+            h = memo.get(key)
+            if h is None:
+                h = any((i is None or v >= i) and (f is None or v < f) for i, f in r)
+                if len(memo) > 500000:
+                    memo.clear()
+                memo[key] = h
+            return h
 
         for day, seq, kind, payload in events:
-            m = (day, seq)
             if kind == 0:
-                touched = {p for p in set(cur) | set(payload) if cur.get(p) != payload.get(p)}
+                old = cur
                 cur = payload
-                for pk in touched:
-                    for aid in self.adv_by_pkg.get(pk, ()):
-                        if aid in advst:
-                            check(aid, m)
+                for pk in old.keys() | payload.keys():
+                    v = payload.get(pk)
+                    if old.get(pk) == v:
+                        continue
+                    for aid in adv_by_pkg.get(pk, ()):
+                        st = advst.get(aid)
+                        if st is None:
+                            continue
+                        h = v is not None and st[1] and holds(st, v)
+                        if h:
+                            if aid not in opened:
+                                opened[aid] = (day, seq)
+                        elif aid in opened:
+                            out.append((aid, opened.pop(aid), (day, seq)))
             else:
                 aid, (_, _, k, ranges, sev, _) = payload
                 if k == "publish":
-                    advst[aid] = (ranges, True)
+                    st = advst[aid] = (ranges, True)
                 elif k == "amend":
-                    if ranges is not None:
-                        advst[aid] = (ranges, advst[aid][1])
+                    st = advst[aid] = (ranges, advst[aid][1]) if ranges is not None else advst[aid]
                 else:
-                    advst[aid] = (advst[aid][0], False)
-                check(aid, m)
+                    st = advst[aid] = (advst[aid][0], False)
+                v = cur.get(self.advisories[aid]["pk"])
+                h = v is not None and st[1] and holds(st, v)
+                if h:
+                    if aid not in opened:
+                        opened[aid] = (day, seq)
+                elif aid in opened:
+                    out.append((aid, opened.pop(aid), (day, seq)))
         for aid, start in opened.items():
             out.append((aid, start, None))
         if L == INF:
@@ -411,6 +451,7 @@ class Store:
         entries = [json.loads(r[0]) for r in self.db.execute("SELECT entry FROM log ORDER BY seq")]
         self.state = replay(entries)
         self.idem = {(s, k): json.loads(v) for s, k, v in self.db.execute("SELECT scope, key, val FROM idem")}
+        self.state.now()   # pre-build exposure timelines so the first read after a restart is fast
 
     def entries(self) -> list:
         return [json.loads(r[0]) for r in self.db.execute("SELECT entry FROM log ORDER BY seq")]

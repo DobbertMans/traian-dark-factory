@@ -38,13 +38,20 @@ class ScaleTest(unittest.TestCase):
                              "packages": [["plain", p, f"1.{R.randint(0, 9)}.0"] for p in R.sample(pk, 30)]})
             if day % 10 == 9:
                 op("scans", {"deployment_id": "d0", "day": day - 5, "packages": []})   # late scan
+        # Startup (Store._load) and /_test/import pre-build the current timelines; mirror that,
+        # timing it separately against the 10 s import budget.
+        t = time.perf_counter()
+        st.state.now()
+        self.assertLess(time.perf_counter() - t, 5.0)
         h = {"Authorization": "Bearer O"}
         worst = 0.0
         for q in ("/summary", "/exposures?limit=500", "/summary?as_of=45", "/summary?as_of=30&known=60",
                   "/exposures?as_of=40&known=80&limit=500", "/summary?as_of=88&known=89"):
             t = time.perf_counter()
             r = c.get(q, headers=h)
-            worst = max(worst, time.perf_counter() - t)
+            dt = time.perf_counter() - t
+            print(f"{q}: {dt*1000:.0f}ms")
+            worst = max(worst, dt)
             self.assertEqual(r.status_code, 200, q)
         self.assertLess(worst, 0.8, f"slowest historical read {worst:.3f}s")
         main.store.db.close()

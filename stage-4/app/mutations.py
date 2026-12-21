@@ -246,7 +246,7 @@ def _ranges(eco: str, rs: Any) -> list:
 
 
 def _range_keys(eco: str, ranges: list) -> list:
-    return [(None if i is None else vparse(eco, i), None if f is None else vparse(eco, f)) for i, f in ranges]
+    return tuple((None if i is None else vparse(eco, i), None if f is None else vparse(eco, f)) for i, f in ranges)
 
 
 def validate_advisories(body: Any, path: dict) -> dict:
