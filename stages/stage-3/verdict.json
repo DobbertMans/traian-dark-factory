@@ -1,26 +1,41 @@
 {
   "stage": "stage-3",
   "phase": "phase-1-branch-review",
-  "reviewed_branch": "seat/builder-ui",
-  "reviewed_commit": "81b6e5ba0176676b46a2485805a3fa3956c12efd",
+  "reviewed_branch": "seat/optimizer",
+  "reviewed_commit": "dbe22ff4a6849322784ab86435a99761ce861000",
   "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --stat a9e22677cbafd14861d7662d87686fb7065e2064..81b6e5ba0176676b46a2485805a3fa3956c12efd && ZERO_EXTERNAL_URLS check + stage-3/app/queries.py & storage.py audit",
+      "command": "git diff --name-status origin/main..origin/seat/optimizer && hygiene/symlink/syntax/url check",
       "exit_code": 0,
-      "output": "8 files changed (stage-3/app/dashboard.py, stage-3/app/static/dashboard.{css,js}, stage-3/tests_queries/{conftest,test_queries,test_as_of,test_via}.py, stages/stage-3/status/builder-ui.md; mode 100644; stage-1/, stage-2/, and all other stage-3/app/ modules untouched). ZERO_EXTERNAL_URLS_OK. Audited queries.py & storage.py: as_of checked strictly after deployment_id (404), limit, after, and ecosystem; strict ASCII non-negative integer parsing (rejects leading zeros/spaces/floats/negatives/>max_day/<min_as_of_day); via uses running same-ecosystem edges regardless of range satisfaction, deduplicated & sorted, [] on pure cycles."
+      "output": "11 files changed exclusively within owned scope (stage-3/app/planner.py, stage-3/bench/{baseline,check_rules,fake_service,http_check,report,run_quarter,sweep}.py, stage-3/bench/results.json, deleted stage-3/bench/stress.py, stages/stage-3/status/optimizer.md); merge-base matches origin/main @ 133b4d41415f86df1bef7600e0199b5de1cf3e66; 0 symlinks/submodules; all mode 100644; stage-1/, stage-2/, and all non-planner stage-3/app/ & test files untouched; PY_COMPILE_OK; zero external URLs or secrets."
     },
     {
-      "command": "docker build stage-3 (seat/builder-ui @ 81b6e5ba) && docker run --rm -v <stage-3>:/src:ro -w /src s3-ui-img sh -c 'pip install -q pytest httpx && pytest -q -o cache_dir=/tmp/pcache tests_queries'",
+      "command": "python3 stage-3/bench/check_rules.py 20000 (on snapshot of dbe22ff4)",
       "exit_code": 0,
-      "output": "132 passed, 3 warnings in 13.96s (test_queries.py, test_as_of.py, test_via.py)."
+      "output": "20000 random worlds (5048 with upgrades): no rule 3/4 violation."
     },
     {
-      "command": "Headless Playwright verification (verify_ui_s2.py + verify_ui_s3_via.py) against live s3-ui-img container at desktop (1440x900) and mobile (375x812) viewports",
+      "command": "Independent adversarial edge-case suite on stage-3/app/planner.py (build_plan + check_rules.verify)",
       "exit_code": 0,
-      "output": "UI_OK desktop (1440x900): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; UI_OK mobile (375x812): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; UI_S3_VIA_OK desktop (1440x900): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0; UI_S3_VIA_OK mobile (375x812): overflow=0px, ext_reqs=0, console_errs=0, page_errs=0. Verified Stage 2 data-testid contract intact (pre-login, bad/non-ops tokens, summary stats, 50-row cap/order, ecosystem filter, refresh, re-auth clear) plus Stage 3 'Brought in by' header and .cell-via rendering ('api, worker', 'none', 'solo') safely via textContent."
+      "output": "ALL_ADVERSARIAL_EDGE_CASES_PASSED: verified spec api/worker/libz 3-package simultaneous co-upgrade (slots=2 -> [], slots=3 -> all 3), Phase 2 negative-gain Rule 4 enforcement, shared non-plain slot co-upgrade, pre-existing broken edge independence, heron 2.0/2.0.0 version equivalence, 7-package deep co-upgrade chain (> Params.depth=5), slots=0, yanked co-upgrade target blocking, frozen/out-of-window exclusion, and State immutability."
+    },
+    {
+      "command": "docker build stage-3 (seat/optimizer @ dbe22ff4) && docker run --rm ... pytest -q tests_queries",
+      "exit_code": 0,
+      "output": "132 passed, 3 warnings in 14.05s."
+    },
+    {
+      "command": "Live Stage 3 Docker container + pytest -q stage-3/tests_blackbox --base-url http://127.0.0.1:18380 --restart-cmd 'docker kill -s SIGKILL s3-opt-live && docker start s3-opt-live'",
+      "exit_code": 0,
+      "output": "45 passed in 24.40s (0 failed, 0 skipped)."
+    },
+    {
+      "command": "Live Stage 3 Docker HTTP world_3.World + world_3.audit(days='all') across all 3 PROFILES (standard/101, shared/102, staggered/102) + in-process baseline vs candidate comparison across all 3 PROFILES (small)",
+      "exit_code": 0,
+      "output": "Bit-for-bit reproduction (diff=0.0000%) of bench/results.json with world_3.audit(days='all')=OK and all requests well below 1s limit: standard/default/101 cand=117420479 (plan_p50=0.1804s, plan_p99=0.2859s, slowest=0.2858s); shared/default/102 cand=119044899 (plan_p50=0.0675s, plan_p99=0.316s, slowest=0.316s); staggered/default/102 cand=119942488 (plan_p50=0.0842s, plan_p99=0.2008s, slowest=0.2007s). In-process small baseline vs candidate: standard/101 ratio=0.5307, shared/102 ratio=0.4381, staggered/102 ratio=0.5235 (all audit=OK)."
     }
   ],
-  "ui_check": "PASS — verified headless Chromium Playwright at 1440x900 (desktop) and 375x812 (mobile): 0px horizontal overflow, 0 external network requests, 0 console errors, 0 page errors, full Stage 2 data-testid contract intact, and Stage 3 'Brought in by' (.cell-via) renders multi-root, cycle ('none'), and solo top-level entries cleanly.",
+  "ui_check": "N/A for seat/optimizer Phase 1 branch review (dashboard/static files untouched; Playwright UI check passed in prior seat/builder-ui review @ 81b6e5ba and will be re-run in Phase 2 integrated verification on main).",
   "issues": []
 }
