@@ -1,30 +1,40 @@
 {
   "stage": "stage-4",
   "phase": "phase-1-branch-review",
-  "seat": "builder-core",
-  "reviewed_commit": "ebbf56429d6e228bfc5bc526b24621ea492f4980",
+  "seat": "optimizer",
+  "reviewed_commit": "752e37bd9f1890757ffe25631f3313293cfb6a02",
   "base_main_commit": "4b23cacf60d07dfe81767990d2f734de2e257929",
   "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --name-status 4b23cacf60d07dfe81767990d2f734de2e257929 ebbf56429d6e228bfc5bc526b24621ea492f4980 && git merge-tree --write-tree origin/main ebbf56429d6e228bfc5bc526b24621ea492f4980",
+      "command": "git diff --name-status 4b23cacf60d07dfe81767990d2f734de2e257929 752e37bd9f1890757ffe25631f3313293cfb6a02 && git merge-tree --write-tree origin/main 752e37bd9f1890757ffe25631f3313293cfb6a02",
       "exit_code": 0,
-      "summary": "5 owned files changed (stage-4/app/{main,mutations,storage}.py, stage-4/tests_unit/test_scale.py, stages/stage-4/status/builder-core.md); zero edits to queries.py/dashboard.py/static/planner.py; zero diff in stage-1/2/3/ vs stage-3-final; zero symlinks/submodules; MERGE_CLEAN_OK with current origin/main (9cd1bb95b9b636d160502318b496f0068266ede4)."
+      "summary": "12 owned files changed (stage-4/app/planner.py, stage-4/bench/{baseline,check_rules,fake_service,http_check,read_latency,report,run_quarter,serve,sweep}.py, stage-4/bench/results.json, stages/stage-4/status/optimizer.md); zero diff in stage-1/2/3/ vs stage-3-final; zero symlinks/submodules/nested .git; MERGE_CLEAN_OK against origin/main (350deaf7ba50f25977496d94cfc49fec2affdbfb); pure stdlib + .versions.parse imports; py_compile clean on planner.py and all 10 bench scripts."
     },
     {
-      "command": "docker run --rm ... python -m unittest discover -s tests_unit -t . -v (3 consecutive runs inside built stage-4 Docker image)",
+      "command": "python3 stage-4/bench/check_rules.py 20000",
       "exit_code": 0,
-      "summary": "All 3 runs passed 14/14 OK (4.081s, 4.074s, 4.067s). Scale timings inside Docker: /summary 28-30ms, /exposures?limit=500 32-36ms, /summary?as_of=45 79-86ms, /summary?as_of=30&known=60 553-566ms, /exposures?as_of=40&known=80&limit=500 460-478ms, /summary?as_of=88&known=89 77-82ms (all well under 0.8s and 1.0s R4-001 budget)."
+      "summary": "20000 random worlds (4020 with upgrades) with acceptances, withdrawn advisories, and plan history: zero Rule 3 or Rule 4 violations."
     },
     {
-      "command": "Docker cold rebuild timing + 91-comparison 4-ecosystem differential cache fuzz + Store._load reload verification",
+      "command": "Docker tests_unit on 752e37b (13/13) and merged origin/main (350deaf) + 752e37b (14/14 including test_scale.py)",
       "exit_code": 0,
-      "summary": "Cold un-prewarmed /summary dropped from 1,075.8ms to 738.5ms (< 0.8s); warm /summary 28.4ms; incremental after 1 scan 72.3ms; Store._load pre-builds state._now on restart; 91/91 exact match between cached State and fresh replay across plain/wren/heron/crane with interleaved reads, amendments, withdrawals, late scans, exploits, and acceptances."
+      "summary": "752e37b standalone: 13/13 OK in 1.645s. Merged origin/main (350deaf) + 752e37b: 14/14 OK in 4.141s (test_scale: /summary 30ms, /exposures?limit=500 33ms, /summary?as_of=45 85ms, /summary?as_of=30&known=60 555ms, /exposures?as_of=40&known=80&limit=500 493ms, /summary?as_of=88&known=89 79ms)."
+    },
+    {
+      "command": "Independent Stage 4 planner edge-case and multi-ecosystem contract probes against State",
+      "exit_code": 0,
+      "summary": "EDGE_CASES_ALL_OK + MERGED_MAIN_PLUS_OPTIMIZER_CONTRACT_OK + MULTI_ECO_SHARED_COUPGRADE_YANK_FREEZE_ACCEPT_OK: verified acceptance boundaries (from/until/until+1), overlapping acceptances, withdrawn advisory exclusion, amended range & severity fix_by handling, failed upgrade re-planning under Rule 4, slots=0, read-only State immutability, and shared-slot co-upgrades/yanks/freezes/windows across wren/heron/crane."
+    },
+    {
+      "command": "Benchmark reproducibility audit (results.json params + math check + 20 held-out quarters with audit=True + 4 small baselines + 4-profile live HTTP world_4.audit(days='all') + read_latency.py on merged main+optimizer)",
+      "exit_code": 0,
+      "summary": "PARAMS_EXACT_MATCH_OK (results.json params == planner.DEFAULT); arithmetic verified across 20 tune (mean 0.4527, worst 0.7076), 24 held (mean 0.4018, worst 0.8937), and 8 HTTP (mean 0.4013, plan_p99<=0.2152s) rows. Independent 20 held-out quarters (all 4 profiles x default 101/102/103 + small 301/302) + 4 small baselines (301): 0 candidate mismatches, 0 baseline mismatches (ALL_20_HELD_EXACT_MATCH_AND_RULE_AUDIT_OK). Live HTTP world_4.audit(days='all') across all 4 profiles (small seed 301) on merged 350deaf+752e37b: 4/4 exact loss match & audit=ok (plan_p99 0.0458-0.0585s, slowest 0.0458-0.0585s). Merged bench/read_latency.py --seed 102 --size default: worst historical read 0.358s (as_of=45&known=87, down from 0.478s pre-fix), plan_p99=0.345s."
     }
   ],
   "ui_check": {
     "status": "not_applicable",
-    "notes": "Backend-only latency fix; dashboard.py and static/ untouched."
+    "notes": "Planner and benchmark branch only; dashboard.py and static/ untouched."
   },
   "issues": []
 }
