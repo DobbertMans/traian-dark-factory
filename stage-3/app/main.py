@@ -18,8 +18,9 @@ from .storage import Store
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 store: Optional[Store] = None
-EXPORT_FORMAT = "exposure-export-v2"
-_SALT = "exposure-stage2-export"
+EXPORT_FORMAT = "exposure-export-v3"
+_SALT = "exposure-stage3-export"
+V2_FORMAT, V2_SALT = "exposure-export-v2", "exposure-stage2-export"
 # Documents exported by the stage-1 service (accepted by import, §Upgrades).
 V1_FORMAT, V1_SALT = "exposure-export-v1", "exposure-stage1-export"
 
@@ -200,7 +201,7 @@ async def get_deployment(request: Request, deployment_id: str):
     st = get_store()
     with st.lock:
         c = authenticate(st, request, ("team", "ops"))
-        return queries.get_deployment(st.state, c, deployment_id)
+        return queries.get_deployment(st.state, c, deployment_id, request.query_params.get("as_of"))
 
 
 @app.get("/advisories/{advisory_id}")
@@ -218,7 +219,7 @@ async def get_exposures(request: Request):
     with st.lock:
         c = authenticate(st, request, ("team", "ops"))
         return queries.list_exposures(st.state, c, q.get("deployment_id"), q.get("limit"), q.get("after"),
-                                      q.get("ecosystem"))
+                                      q.get("ecosystem"), q.get("as_of"))
 
 
 @app.get("/summary")
@@ -226,7 +227,7 @@ async def get_summary(request: Request):
     st = get_store()
     with st.lock:
         c = authenticate(st, request, ("ops",))
-        return queries.get_summary(st.state, c)
+        return queries.get_summary(st.state, c, request.query_params.get("as_of"))
 
 
 # ---------------- dashboard ----------------
@@ -272,12 +273,19 @@ async def export():
 async def import_(request: Request):
     doc = await read_json(request)
     bad = ApiError(422, "validation_failed", "not an export of this service")
-    salts = {EXPORT_FORMAT: _SALT, V1_FORMAT: V1_SALT}
+    salts = {EXPORT_FORMAT: _SALT, V2_FORMAT: V2_SALT, V1_FORMAT: V1_SALT}
     if not isinstance(doc, dict) or set(doc) != {"format", "log", "idem", "sig"} or doc.get("format") not in salts:
         raise bad
     log, idem = doc["log"], doc["idem"]
     if not isinstance(log, list) or not isinstance(idem, list) or doc["sig"] != _sig(log, idem, salts[doc["format"]]):
         raise bad
+    if doc["format"] != EXPORT_FORMAT:
+        # Older-stage export: continue the quarter; `as_of` may not reach before its last day.
+        try:
+            hi = mutations.replay(log).max_day
+        except Exception:
+            raise bad
+        log = log + [{"op": "floor", "args": {"day": hi}}]
     try:
         state = mutations.replay(log)
         rows = {(s_, k): v for s_, k, v in idem}

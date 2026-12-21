@@ -1,309 +1,113 @@
-"""Plan builder for `POST /plans` (spec sections 10 and stage 2 "Plans").
+"""Plan builder (owned by optimizer after Stage 3 bootstrap).
 
-Pure core (`plan`, benchmarked by `bench/`) plus `build_plan(state, day, slots)`, which adapts
-the authoritative `State` to it (read-only; never mutates `state`).
-
-Packages are keys `(ecosystem, name)`; versions are opaque, totally ordered keys (equal key =
-same version).  Upgrades of one non-`plain` package to one version share a slot, so the plan is
-a selection of *items* of cost one slot: a `plain` (deployment, package) upgrade, or a
-(package, version) group that any number of deployments join.  Rules 3 and 4 of spec section 1
-(with stage 2's amendments: slots, yanks, freezes) hold by construction; only the choice of
-items and of target versions is a decision.
+Bootstrap = Stage 3 starting policy: Stage 2 policy where an upgrade is added only when
+rule 3 (requirements hold after the deployment's upgrades are carried out together) allows
+it; repeat walks while they add upgrades; when a walk adds nothing, add the smallest set of
+one deployment's upgrades that closes the first closable exposure, then walk again.
 """
 from __future__ import annotations
 
-import heapq
-import math
-from dataclasses import dataclass
+from itertools import combinations, product
 
-BANDS = ((90, 7), (70, 30), (40, 90), (0, 180))
-
-
-def fix_by(opened: int, severity: int) -> int:
-    for floor, days in BANDS:
-        if severity >= floor:
-            return opened + days
-    raise AssertionError
-
-
-@dataclass
-class Adv:
-    package: tuple
-    ranges: list            # [(lo key|None, hi key|None)]
-    severity: int
-    likelihood: int
-    published_day: int
-    exploited_day: int | None = None
-
-    def covers(self, v) -> bool:
-        for lo, hi in self.ranges:
-            if (lo is None or v >= lo) and (hi is None or v < hi):
-                return True
-        return False
-
-
-@dataclass
-class View:
-    deployments: dict       # id -> (criticality, windows, {package key: version key})
-    releases: dict          # package key -> [version key] sorted ascending
-    text: dict              # (package key, version key) -> text as released
-    yanked: set             # {(package key, version key)}
-    advisories: dict        # id -> Adv
-    by_package: dict        # package key -> [advisory id]
-    exposures: dict         # (deployment id, advisory id) -> opened_day
-    frozen: dict            # deployment id -> [(from, until)]
-
-
-@dataclass
-class Params:
-    H: int = 7
-    gap_mult: float = 1.0
-    use_likelihood: bool = True
-    new_penalty: float = 1.0
-
-
-DEFAULT = Params()
-
-
-def _p_exploit(a: Adv, day: int, t: int) -> float:
-    if a.exploited_day is not None and a.exploited_day <= day:
-        return 1.0
-    L = a.likelihood / 1000.0
-    pub = a.published_day
-
-    def f0(d):
-        x = d - pub
-        return 0.0 if x <= 0 else 1.0 - math.exp(-x / 10.0)
-    base = f0(day)
-    denom = 1.0 - L * base
-    if denom <= 0:
-        return 1.0
-    return min(1.0, max(0.0, L * (f0(day + t) - base) / denom))
-
-
-def _value(a: Adv, crit: int, due: int, day: int, H: int, use_lik: bool) -> float:
-    total = 0.0
-    known = a.exploited_day is not None and a.exploited_day <= day
-    for t in range(H):
-        if known:
-            x = 10.0
-        elif use_lik:
-            x = 1.0 + 9.0 * _p_exploit(a, day, t)
-        else:
-            x = 1.0
-        total += x * (5 if day + t > due else 1)
-    return crit * a.severity * total
-
-
-def _next_gap(day: int, windows, freezes) -> int:
-    for g in range(1, 15):
-        d = day + g
-        if d % 7 in windows and not (freezes and any(f <= d <= u for f, u in freezes)):
-            return g
-    return 7
-
-
-def _frozen(freezes, day) -> bool:
-    return bool(freezes) and any(f <= day <= u for f, u in freezes)
-
-
-def plan(view: View, day: int, slots: int, p: Params = DEFAULT) -> list[dict]:
-    if slots <= 0:
-        return []
-    wd = day % 7
-    groups: dict = {}
-    for (dep, adv), opened in view.exposures.items():
-        crit, windows, packages = view.deployments[dep]
-        if wd not in windows or _frozen(view.frozen.get(dep), day):
-            continue
-        a = view.advisories[adv]
-        if a.package not in packages:
-            continue
-        groups.setdefault((dep, a.package), []).append((adv, opened))
-
-    by_pkg: dict = {}
-    for key in groups:
-        by_pkg.setdefault(key[1], []).append(key)
-
-    close_cache: dict = {}
-    new_cache: dict = {}
-
-    def vclose(adv, crit, due, H):
-        k = (adv, crit, due, H)
-        r = close_cache.get(k)
-        if r is None:
-            r = close_cache[k] = _value(view.advisories[adv], crit, due, day, H, p.use_likelihood)
-        return r
-
-    def vnew(adv, crit, H):
-        k = (adv, crit, H)
-        r = new_cache.get(k)
-        if r is None:
-            a = view.advisories[adv]
-            r = new_cache[k] = _value(a, crit, fix_by(day, a.severity), day, H, p.use_likelihood)
-        return r
-
-    items = []        # heap of (-value, order key, kind, payload)
-    state = {}        # pkg -> dict(pairs=[...], cands=[...]) for shareable packages
-    singles = []      # (gain, dep, pkg, text, key) best single option of every pair (phase 2)
-
-    for pkg, keys in by_pkg.items():
-        lowest = min(view.deployments[d][2][pkg] for d, _ in keys)
-        cands = []   # newest first, one per distinct cover set: (vkey, text, cover)
-        seen = set()
-        for vk in reversed(view.releases.get(pkg, ())):
-            if vk <= lowest:
-                break
-            if (pkg, vk) in view.yanked:
-                continue
-            text = view.text[(pkg, vk)]
-            cov = frozenset(aid for aid in view.by_package.get(pkg, ())
-                            if view.advisories[aid].covers(vk))
-            if cov in seen:
-                continue
-            seen.add(cov)
-            cands.append((vk, text, cov))
-        if not cands:
-            continue
-        pairs = []   # (dep, {cand idx: gain})
-        for dep, _ in keys:
-            crit, windows, packages = view.deployments[dep]
-            running = packages[pkg]
-            gap = _next_gap(day, windows, view.frozen.get(dep))
-            H = max(1, int(round(p.H + p.gap_mult * (gap - 1))))
-            exps = {adv: vclose(adv, crit, fix_by(opened, view.advisories[adv].severity), H)
-                    for adv, opened in groups[(dep, pkg)]}
-            total = sum(exps.values())
-            gains = {}
-            for i, (vk, text, cov) in enumerate(cands):
-                if vk <= running:
-                    continue
-                hit = [adv for adv in exps if adv in cov]
-                if len(hit) == len(exps):
-                    continue            # closes nothing
-                g = total - sum(exps[adv] for adv in hit)
-                if len(cov) > len(hit):
-                    g -= p.new_penalty * sum(vnew(adv, crit, H) for adv in cov if adv not in exps)
-                gains[i] = g
-            if gains:
-                pairs.append((dep, gains))
-        if not pairs:
-            continue
-        best_single = []
-        for dep, g in pairs:
-            i = min(g, key=lambda i: (-g[i], i))
-            best_single.append((g[i], dep, i))
-            singles.append((-g[i], pkg, dep, i, cands))
-        if pkg[0] == "plain":
-            for gain, dep, i in best_single:
-                if gain > 0:
-                    items.append((-gain, (pkg, dep), "single", (pkg, dep, i, cands)))
-        else:
-            st = state[pkg] = {"pairs": pairs, "cands": cands, "left": set(range(len(pairs)))}
-            _push_group(items, pkg, st)
-
-    heapq.heapify(items)
-    chosen = []          # (pkg, text, [deps])
-    used = set()         # (dep, pkg) assigned
-    open_groups = set()  # (package, version key) of shareable packages that already hold a slot
-    cost = 0
-    while items and cost < slots:
-        negv, _, kind, payload = heapq.heappop(items)
-        if kind == "single":
-            pkg, dep, i, cands = payload
-            chosen.append((pkg, cands[i][1], [dep]))
-            used.add((dep, pkg))
-            cost += 1
-        else:
-            pkg = payload
-            st = state[pkg]
-            ci, members = _best_group(st)
-            open_groups.add((pkg, st["cands"][ci][0]))
-            chosen.append((pkg, st["cands"][ci][1], [st["pairs"][m][0] for m in members]))
-            for m in members:
-                used.add((st["pairs"][m][0], pkg))
-                st["left"].discard(m)
-            cost += 1
-            _push_group(items, pkg, st, heap=items)
-    if cost < slots:
-        # rule 4: still room, so every remaining closable pair must be considered; least harm first
-        singles.sort(key=lambda s: (s[0], s[1], s[2]))
-        for negv, pkg, dep, i, cands in singles:
-            if cost >= slots:
-                break               # full: everything left is optional, and none of it helps
-            if (dep, pkg) in used:
-                continue
-            key = (pkg, cands[i][0])
-            free = pkg[0] != "plain" and key in open_groups     # joins a slot already paid for
-            if not free:
-                if cost >= slots:
-                    continue
-                cost += 1
-                if pkg[0] != "plain":
-                    open_groups.add(key)
-            chosen.append((pkg, cands[i][1], [dep]))
-            used.add((dep, pkg))
-    out = []
-    for pkg, text, deps in chosen:
-        for dep in deps:
-            out.append({"deployment_id": dep, "ecosystem": pkg[0], "package": pkg[1], "version": text})
-    out.sort(key=lambda u: (u["deployment_id"], u["ecosystem"], u["package"]))
-    return out
-
-
-def _best_group(st):
-    best = None
-    for ci in range(len(st["cands"])):
-        total, members = 0.0, []
-        for m in st["left"]:
-            g = st["pairs"][m][1].get(ci)
-            if g is not None and g > 0:
-                total += g
-                members.append(m)
-        if members and (best is None or total > best[0]):
-            best = (total, ci, sorted(members))
-    return None if best is None else (best[1], best[2])
-
-
-def _push_group(items, pkg, st, heap=None):
-    best = None
-    for ci in range(len(st["cands"])):
-        total = 0.0
-        n = 0
-        for m in st["left"]:
-            g = st["pairs"][m][1].get(ci)
-            if g is not None and g > 0:
-                total += g
-                n += 1
-        if n and (best is None or total > best):
-            best = total
-    if best is None:
-        return
-    entry = (-best, (pkg, ""), "group", pkg)
-    if heap is None:
-        items.append(entry)
-    else:
-        heapq.heappush(heap, entry)
-
-
-# ---------------------------------------------------------------------------------------
-# Adapter: State (storage.py contract) -> View
-# ---------------------------------------------------------------------------------------
-
-def view_of(state) -> View:
-    advisories = {
-        aid: Adv(a["pk"], list(a["ranges"]), a["severity"], a["likelihood"],
-                 a["published_day"], a["exploited_day"])
-        for aid, a in state.advisories.items()}
-    deployments = {
-        did: (d["criticality"], tuple(d["windows"]), d["packages"])
-        for did, d in state.deployments.items()}
-    exposures = {key: e["opened_day"] for key, e in state.exposures.items()}
-    return View(deployments=deployments, releases=state.releases, text=state.release_text,
-                yanked=state.yanked, advisories=advisories, by_package=state.adv_by_pkg,
-                exposures=exposures, frozen=state.freezes)
+MAX_SET = 4          # bootstrap search bound for co-upgrade sets
+MAX_VERSIONS = 8     # candidate versions per package considered in a set
 
 
 def build_plan(state, day: int, slots: int) -> list[dict]:
-    """Upgrades for `day`; `state` is read, never changed."""
-    return plan(view_of(state), day, slots, DEFAULT)
+    ranked = []
+    for (did, aid), exp in state.exposures.items():
+        dep = state.deployments[did]
+        if day % 7 not in dep["windows"] or state.is_frozen(did, day):
+            continue
+        ranked.append((-state.weight(exp, day), did, aid))
+    ranked.sort()
+    plan: dict[tuple, tuple] = {}   # (did, pk) -> version key, insertion-ordered
+
+    def slots_used(extra=()):
+        keys, n = set(), 0
+        for (did, pk), v in list(plan.items()) + list(extra):
+            if pk[0] == "plain":
+                n += 1
+            else:
+                keys.add((pk, v))
+        return n + len(keys)
+
+    def dep_ups(did, extra=()):
+        ups = {pk: v for (d, pk), v in plan.items() if d == did}
+        ups.update({pk: v for (_, pk), v in extra})
+        return ups
+
+    def newer(did, pk):
+        cur = state.deployments[did]["packages"][pk]
+        return [v for v in state.releases.get(pk, ()) if v > cur and (pk, v) not in state.yanked]
+
+    def allowed(did, extra):
+        return slots_used(extra) <= slots and state.rule3_ok(did, dep_ups(did, extra))
+
+    def walk() -> bool:
+        added = False
+        for _, did, aid in ranked:
+            adv = state.advisories[aid]
+            pk = adv["pk"]
+            if (did, pk) in plan:
+                continue
+            for v in newer(did, pk):
+                if state.affects(adv, v):
+                    continue
+                ext = [((did, pk), v)]
+                if allowed(did, ext):
+                    plan[(did, pk)] = v
+                    added = True
+                    break
+        return added
+
+    def closing_set(did, aid):
+        adv = state.advisories[aid]
+        pk = adv["pk"]
+        if (did, pk) in plan:
+            return None
+        dep = state.deployments[did]
+        # Only packages linked to pk through requirements (current or candidate releases) can matter.
+        rr = state.release_requires
+        linked, frontier = {pk}, [pk]
+        while frontier and len(linked) < 12:
+            x = frontier.pop()
+            for p, v in dep["packages"].items():
+                if p in linked:
+                    continue
+                cands = [v] + newer(did, p)
+                xs = [dep["packages"][x]] + newer(did, x)
+                if any(q == x for c in cands for q, _ in rr.get((p, c), ())) or \
+                        any(q == p for c in xs for q, _ in rr.get((x, c), ())):
+                    linked.add(p)
+                    frontier.append(p)
+        others = [p for p in sorted(linked) if p != pk and (did, p) not in plan]
+        mains = [v for v in newer(did, pk) if not state.affects(adv, v)][:MAX_VERSIONS]
+        for size in range(1, MAX_SET + 1):
+            for combo in combinations(others, size - 1):
+                choices = [newer(did, p)[:MAX_VERSIONS] for p in combo]
+                for mv in mains:
+                    for vs in product(*choices):
+                        ext = [((did, pk), mv)] + [((did, p), v) for p, v in zip(combo, vs)]
+                        if allowed(did, ext):
+                            return ext
+        return None
+
+    failed = set()   # (did, aid, plan size): no closing set fits for this plan state
+    while True:
+        if walk():
+            continue
+        for _, did, aid in ranked:
+            if (did, aid, len(plan)) in failed:
+                continue
+            ext = closing_set(did, aid)
+            if ext is None:
+                failed.add((did, aid, len(plan)))
+            if ext:
+                for k, v in ext:
+                    plan[k] = v
+                break
+        else:
+            break
+    return [{"deployment_id": did, "ecosystem": pk[0], "package": pk[1],
+             "version": state.release_text[(pk, v)]} for (did, pk), v in plan.items()]
