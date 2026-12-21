@@ -88,7 +88,7 @@ def apply_reset(_: State, a: dict) -> State:
     for did, tid, crit, win in a["deployments"]:
         s.deployments[did] = {"deployment_id": did, "team_id": tid, "criticality": crit,
                               "windows": list(win), "packages": {}, "package_text": {},
-                              "last_scan_day": None}
+                              "last_scan_day": None, "scans": [], "attrs": [(-1, crit, list(win))]}
     return s
 
 
@@ -132,7 +132,36 @@ def apply_tokens(s: State, a: dict):
 
 
 # ---------------- releases ----------------
+def _validate_range(eco: str, r: Any, what: str = "range") -> list:
+    req_obj(r, {"introduced", "fixed"}, what=what)
+    i = None if r["introduced"] is None else vparse(eco, r["introduced"])
+    f = None if r["fixed"] is None else vparse(eco, r["fixed"])
+    if i is not None and f is not None and not i < f:
+        raise bad("introduced must be older than fixed")
+    return [r["introduced"], r["fixed"]]
+
+
 def validate_releases(body: Any, path: dict) -> dict:
+    req_obj(body, {"package", "version", "day"}, {"ecosystem", "requires"})
+    eco = req_eco(body)
+    req_pkg(body["package"])
+    vparse(eco, body["version"])
+    reqs = body.get("requires", [])
+    if not isinstance(reqs, list) or len(reqs) > 10:
+        raise bad("requires must be a list of at most 10 requirements")
+    out, seen = [], set()
+    for r in reqs:
+        req_obj(r, {"package", "range"}, what="requirement")
+        req_pkg(r["package"])
+        if r["package"] == body["package"] or r["package"] in seen:
+            raise bad("a requirement names another package, at most once")
+        seen.add(r["package"])
+        out.append([r["package"]] + _validate_range(eco, r["range"]))
+    return {"ecosystem": eco, "package": body["package"], "version": body["version"], "day": _day(body),
+            "requires": out}
+
+
+def validate_yanks(body: Any, path: dict) -> dict:
     req_obj(body, {"package", "version", "day"}, {"ecosystem"})
     eco = req_eco(body)
     req_pkg(body["package"])
@@ -158,11 +187,17 @@ def apply_releases(s: State, a: dict):
     lst = s.releases.setdefault(pk, [])
     lst.append(v)
     lst.sort()
-    return 201, {"release": {"ecosystem": pk[0], "package": pk[1], "version": a["version"], "day": a["day"]}}
+    reqs = a.get("requires", [])
+    s.release_requires[(pk, v)] = [((pk[0], q), (None if i is None else vparse(pk[0], i),
+                                                  None if f is None else vparse(pk[0], f)))
+                                   for q, i, f in reqs]
+    text = [{"package": q, "range": {"introduced": i, "fixed": f}} for q, i, f in reqs]
+    s.release_requires_text[(pk, v)] = text
+    return 201, {"release": {"ecosystem": pk[0], "package": pk[1], "version": a["version"], "day": a["day"],
+                             "requires": text}}
 
 
 # ---------------- yanks ----------------
-validate_yanks = validate_releases
 
 
 def check_yanks(s: State, a: dict) -> None:
@@ -300,6 +335,7 @@ def apply_scans(s: State, a: dict):
         dep["packages"][pk] = key
         dep["package_text"][pk] = v
     dep["last_scan_day"] = day
+    dep["scans"].append((day, dep["packages"], dep["package_text"]))
     for p in dep["packages"]:
         s.dep_by_pkg.setdefault(p, set()).add(did)
     want = set()
@@ -334,6 +370,7 @@ def apply_changes(s: State, a: dict):
         dep["criticality"] = a["criticality"]
     if "windows" in a:
         dep["windows"] = list(a["windows"])
+    dep["attrs"].append((a["day"], dep["criticality"], list(dep["windows"])))
     return 200, {"deployment": deployment_view(dep)}
 
 
@@ -385,6 +422,9 @@ def apply_entry(s: State, e: dict) -> tuple[State, Any]:
         return apply_reset(s, e["args"]), None
     if e["op"] == "import":
         return replay(e["args"]["log"]), None
+    if e["op"] == "floor":
+        s.min_as_of_day = max(s.min_as_of_day, e["args"]["day"])
+        return s, None
     res = OPS[e["op"]][2](s, e["args"])
     s.max_day = max(s.max_day, e["args"]["day"])
     return s, res
