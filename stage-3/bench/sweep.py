@@ -1,50 +1,66 @@
-"""Deterministic parameter sweep of the planner against the starting policy.
-Usage: sweep.py tune|held [json-list-of-param-dicts]"""
+"""Planner vs the stage-3 starting policy over every profile of world_3.PROFILES; baseline losses are
+cached in a temp file (the baseline is slow).  Usage: sweep.py tune|held [json list of Params dicts]"""
 import _env  # noqa: F401
-import sys, json, itertools, pathlib, multiprocessing as mp
+import json
+import multiprocessing as mp
+import os
+import pathlib
+import tempfile
+
 import app.planner as pc
 import baseline
+import world_3
 from run_quarter import run
 
-PROFILES = {
-    "default": dict(),
-    "large": dict(deployments=300, teams=20, packages=100, advisories=600, days=180),
-    "small": dict(deployments=60, teams=4, packages=30, advisories=120, days=60),
-}
-TUNE = [("default", s) for s in (1, 2, 3, 4, 5, 6)] + [("small", s) for s in (11, 12)]
-HELD = [("default", s) for s in (101, 102, 103, 104, 105)] + [("large", 201), ("large", 202), ("small", 301), ("small", 302)]
+PROFS = world_3.PROFILES
+SIZES = {"default": dict(), "large": dict(deployments=300, teams=20, packages=100, advisories=600, days=180),
+         "small": dict(deployments=60, teams=4, packages=30, advisories=120, days=60)}
+TUNE = [(pr, "default", s) for pr in PROFS for s in (1, 2, 3)] + \
+    [(pr, "small", s) for pr in PROFS for s in (11, 12)]
+HELD = [(pr, "default", s) for pr in PROFS for s in (101, 102, 103)] + \
+    [(pr, "small", s) for pr in PROFS for s in (301, 302)] + [(pr, "large", 201) for pr in PROFS]
+CACHE = pathlib.Path(tempfile.gettempdir()) / "exposure_stage3_baseline_cache.json"
 
-_base = {}
 
-def job(args):
-    which, prof, seed, params = args
-    key = (prof, seed)
-    loss, svc, _ = run(seed, pc.plan, pc.Params(**params), **PROFILES[prof])
-    return which, prof, seed, loss, max(svc.plan_times)
+def sizes(profile, size):
+    kw = dict(SIZES[size])
+    if profile != "standard" and size == "large":
+        kw.update(packages=kw["packages"] - 3 * len(world_3.WAVE_DAYS), advisories=kw["advisories"] - len(world_3.WAVE_DAYS))
+    return kw
 
-def base_job(args):
-    prof, seed = args
-    loss, svc, _ = run(seed, baseline.baseline, None, **PROFILES[prof])
-    return prof, seed, loss
 
-def evaluate(pool, cands, seeds):
-    bases = dict(((p, s), l) for p, s, l in pool.map(base_job, seeds))
-    jobs = [(i, p, s, c) for i, c in enumerate(cands) for p, s in seeds]
-    res = {}
-    for i, p, s, loss, pt in pool.map(job, jobs):
-        res.setdefault(i, []).append((p, s, loss, pt))
-    out = []
-    for i, c in enumerate(cands):
-        ratios = [l / bases[(p, s)] for p, s, l, _ in res[i]]
-        score = [100 * min(1, max(0, 1 - r)) for r in ratios]
-        out.append(dict(params=c, mean_ratio=sum(ratios) / len(ratios), worst_ratio=max(ratios),
-                        mean_score=sum(score) / len(score), max_plan_s=max(x[3] for x in res[i])))
-    return out
+def base_job(a):
+    pr, size, seed = a
+    return run(seed, baseline.baseline, None, profile=pr, **sizes(pr, size))[0]
+
+
+def job(a):
+    pr, size, seed, params = a
+    loss, svc, _ = run(seed, pc.plan, pc.Params(**params), profile=pr, **sizes(pr, size))
+    return loss, max(svc.plan_times)
+
+
+def bases(pool, seeds):
+    cache = json.loads(CACHE.read_text()) if CACHE.exists() else {}
+    todo = [s for s in seeds if "|".join(map(str, s)) not in cache]
+    for s, loss in zip(todo, pool.map(base_job, todo)):
+        cache["|".join(map(str, s))] = loss
+    CACHE.write_text(json.dumps(cache))
+    return [cache["|".join(map(str, s))] for s in seeds]
+
 
 if __name__ == "__main__":
+    import sys
     which = sys.argv[1]
     cands = json.loads(sys.argv[2]) if len(sys.argv) > 2 else [{}]
     seeds = TUNE if which == "tune" else HELD
     with mp.Pool(max(1, mp.cpu_count() - 1)) as pool:
-        for r in sorted(evaluate(pool, cands, seeds), key=lambda r: r["mean_ratio"]):
-            print(f"{r['mean_ratio']:.4f} worst {r['worst_ratio']:.4f} score {r['mean_score']:.1f} plan<= {r['max_plan_s']:.3f}s {r['params']}")
+        bs = bases(pool, seeds)
+        res = pool.map(job, [(*s, c) for c in cands for s in seeds])
+    n = len(seeds)
+    for i, c in enumerate(cands):
+        r = res[i * n:(i + 1) * n]
+        ratios = [loss / b for (loss, _), b in zip(r, bs)]
+        print(f"{sum(ratios) / n:.4f} worst {max(ratios):.4f} plan<={max(x[1] for x in r):.3f}s {c}")
+        for s, x in zip(seeds, ratios):
+            print("   ", s, round(x, 3))
