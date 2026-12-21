@@ -20,6 +20,16 @@
       "command": "Reviewer targeted edge-case probes against 2c69b55a08df4e7deba33cc16969536cd6703f8a",
       "exit_code": 0,
       "summary": "ALL_EDGE_PROBES_OK: verified POST /plans advancing clock as exact `known` cutoff, late exploit `since` with `known`, overlapping acceptances max(until) and boundary days (overdue=false, risk=0 while accepted, resuming after until), as_of/known/limit 422 validation precedence, team scoping on as_of+known, same-day withdrawal vs late-scan (day, seq) ordering, and Stage 4 export/import roundtrip."
+    },
+    {
+      "command": "180-day full-quarter volume latency benchmark (300 deployments, 5700 scans, 120 advisories, 60 acceptances, 3824 open exposures)",
+      "exit_code": 0,
+      "summary": "All queries well under 1s timeout: summary now 15.1-17.7ms, exposures now (100) 1.8-12.1ms, summary as_of=90 19.7-21.8ms, summary as_of=90&known=120 59.6-60.5ms, exposures as_of=90&known=120 (100) 50.9-52.0ms, summary as_of=175&known=179 118.6-122.5ms."
+    },
+    {
+      "command": "Live Docker Stage 3 -> Stage 4 export/import + SIGKILL durability verification",
+      "exit_code": 0,
+      "summary": "LIVE_S3_TO_S4_UPGRADE_AND_SIGKILL_OK: exported exposure-export-v3 from live stage-3 container at day 20, imported into live stage-4 container (204), verified verbatim Stage 3 Idempotency-Key replay (no amended_day in replayed payload), scan day 19 -> 409 stale_time, known=19 -> 422, as_of=5&known=20 -> 200, added amendment+acceptance on day 25, survived docker kill -s KILL && docker start with all state, floors, and verbatim replays preserved."
     }
   ],
   "ui_check": {
@@ -28,6 +38,6 @@
   },
   "issues": [],
   "non_blocking_notes": [
-    "Performance watch for 180-day quarters: View._acceptances() in storage.py:161-162 currently builds a new filtered list copy of all acceptances on every accepted_until()/is_accepted() call (called twice per exposure in get_summary), and View(st, D, L) replays timelines across all deployments without snapshot caching. Indexing acceptances by (did, aid) and caching snapshots if needed should keep full-quarter p99 well under 1 s."
+    "Performance note: 180-day as_of+known summary measured 118.6-122.5ms (well under 1s), though View._acceptances() in storage.py:161-162 still copies the full acceptances list per accepted_until()/is_accepted() call. Indexing acceptances by (did, aid) would further reduce tail latency if acceptance volume grows."
   ]
 }

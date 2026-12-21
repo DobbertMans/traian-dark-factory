@@ -2,13 +2,11 @@
 
 - **Stage:** stage-4 (Track: exposure — Stage 4: revisions, late scans and accepted risk)
 - **Branch:** `seat/reviewer`
-- **Base `main` commit:** `0ddb733f2549b862702e24a4e5b00300c2e0bb6d`
+- **Synced `main` commit:** `4b23cacf60d07dfe81767990d2f734de2e257929`
 - **Done:**
   - Delivered `stages/stage-4/requirements_reviewer.json` (`19` clauses, `R4-001`–`R4-019`, including exact `stage-1.md` §9 `fix_by` offsets in `R4-007` @ `ab4a00c97e3e2dbbdb0d1b318bfc7de464e2f8aa`).
-  - Completed **Phase 1 review of `seat/builder-core` @ `2c69b55a08df4e7deba33cc16969536cd6703f8a`** -> **BRANCH_ACCEPT**:
-    - Clean 8-file bootstrap diff strictly within allowed bootstrap scope; zero diff in `stage-1/`, `stage-2/`, `stage-3/` vs `stage-3-final`; zero symlinks/submodules/nested `.git`.
-    - Event-history `(day, seq)` timeline engine, `prefix_max` `known` cutoff, amendments/withdrawals (`amended_day`, `withdrawn_day`, `409 withdrawn`), late exploit `since` (`409 before_publication`), 14-day late scans + `last_scan_day`, `POST /acceptances` (`accepted_until`, non-overdue, weight 0, Rule 4 exclusion), and v1/v2/v3/v4 import floors (including chained v2->v3->v4) verified line-by-line.
-    - Verified `stage-4/tests_unit/` (`13/13` passed in `1.560s` in Docker) plus 7 reviewer edge-case probes (`ALL_EDGE_PROBES_OK`).
-    - Non-blocking performance note: `View._acceptances()` copies the full acceptances list per call and `View(st, D, L)` does not yet cache snapshots; worth indexing/optimizing if 180-day load tests approach 1 s.
+  - Completed **Phase 1 review of `seat/builder-core` @ `2c69b55a08df4e7deba33cc16969536cd6703f8a`** -> **BRANCH_ACCEPT** (`8572624d62574a66b6d0fa551f026d6f284a3a9d`, merged on `main` @ `4b23cacf60d07dfe81767990d2f734de2e257929`), plus follow-up verification of the remaining items requested by `@lead`:
+    - **180-day full-quarter latency benchmark** (300 deployments, 5,700 scans, 120 advisories, 60 acceptances, 3,824 open exposures): `summary now` `15.1–17.7 ms`, `exposures now (100)` `1.8–12.1 ms`, `summary as_of=90` `19.7–21.8 ms`, `summary as_of=90&known=120` `59.6–60.5 ms`, `exposures as_of=90&known=120 (100)` `50.9–52.0 ms`, `summary as_of=175&known=179` `118.6–122.5 ms` (all comfortably under 1 s).
+    - **Live Docker Stage 3 -> Stage 4 upgrade + SIGKILL check:** `LIVE_S3_TO_S4_UPGRADE_AND_SIGKILL_OK` (live `exposure-export-v3` export -> Stage 4 import `204`, verbatim pre-export Idempotency-Key replay, scan/known floors enforced before & after `docker kill -s KILL && docker start`, Stage 4 amendment + acceptance preserved across restart).
 - **Next Step:**
-  - Commit and push `BRANCH_ACCEPT` verdict on `seat/reviewer`, hand off to `@luca.tilea2206/lead` and `@adrianed516/builder-core`, then stand by for Phase 1 reviews of `seat/builder-ui`, `seat/optimizer`, and `seat/tester`.
+  - Stand by for Phase 1 reviews of `seat/builder-ui`, `seat/optimizer`, and `seat/tester`.
