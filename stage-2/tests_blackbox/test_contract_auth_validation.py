@@ -1,4 +1,4 @@
-"""Black-box tests for runtime contract, authentication, RBAC, validation, and precedence (§§ 3-5, 12)."""
+"""Black-box tests for runtime contract, authentication, RBAC, validation, and precedence (Stage 2)."""
 from __future__ import annotations
 
 import copy
@@ -7,9 +7,11 @@ import pytest
 from conftest import ExposureClient, assert_error, default_topology
 
 
-def test_health_no_auth_required(client: ExposureClient) -> None:
+def test_health_and_dashboard_no_auth_required(client: ExposureClient) -> None:
     resp = client.request("GET", "/health")
     assert resp.status == 200
+    dash = client.request("GET", "/dashboard")
+    assert dash.status == 200
 
 
 def test_unauthenticated_requests_rejected(client: ExposureClient, reset_state: dict) -> None:
@@ -29,6 +31,8 @@ def test_unauthenticated_requests_rejected(client: ExposureClient, reset_state: 
         ("POST", "/plans", {"day": 0, "slots": 1}),
         ("POST", "/tokens", {"team_id": "t1", "token": "new-tok", "day": 0}),
         ("GET", "/summary", None),
+        ("POST", "/yanks", {"package": "libz", "version": "1.0.0", "day": 0}),
+        ("POST", "/freezes", {"deployment_id": "d1", "from": 1, "until": 2, "day": 0}),
     ]
     for method, path, body in endpoints:
         kw = {"json_body": body} if body is not None else {}
@@ -62,28 +66,33 @@ def test_role_authorization_matrix_and_team_404_isolation(client: ExposureClient
         ("tok-t1", "POST", "/tokens", {"team_id": "t1", "token": "x1", "day": 0}),
         ("tok-t1", "GET", "/advisories/A1", None),
         ("tok-t1", "GET", "/summary", None),
-        # feed cannot scan, plan, change, token, or read deployments/exposures/advisories/summary
+        ("tok-t1", "POST", "/yanks", {"package": "libz", "version": "1.0.0", "day": 0}),
+        # feed cannot scan, plan, change, freeze, token, or read deployments/exposures/advisories/summary
         ("tok-feed", "POST", "/deployments/d1/scans", {"day": 0, "packages": []}),
         ("tok-feed", "POST", "/deployments/d1/changes", {"day": 0, "criticality": 2}),
+        ("tok-feed", "POST", "/freezes", {"deployment_id": "d1", "from": 1, "until": 2, "day": 0}),
         ("tok-feed", "POST", "/plans", {"day": 0, "slots": 1}),
         ("tok-feed", "POST", "/tokens", {"role": "feed", "token": "x2", "day": 0}),
         ("tok-feed", "GET", "/deployments/d1", None),
         ("tok-feed", "GET", "/exposures", None),
         ("tok-feed", "GET", "/advisories/A1", None),
         ("tok-feed", "GET", "/summary", None),
-        # scanner cannot release, advisory, plan, change, token, or read deployments/exposures/advisories/summary
+        # scanner cannot release, yank, freeze, advisory, plan, change, token, or read deployments/exposures/advisories/summary
         ("tok-scanner", "POST", "/releases", {"package": "libz", "version": "1.0.0", "day": 0}),
+        ("tok-scanner", "POST", "/yanks", {"package": "libz", "version": "1.0.0", "day": 0}),
         ("tok-scanner", "POST", "/advisories", {"advisory_id": "A2", "package": "libz", "ranges": [{"introduced": None, "fixed": None}], "severity": 10, "likelihood": 10, "day": 0}),
         ("tok-scanner", "POST", "/advisories/A1/exploited", {"day": 0}),
         ("tok-scanner", "POST", "/deployments/d1/changes", {"day": 0, "criticality": 2}),
+        ("tok-scanner", "POST", "/freezes", {"deployment_id": "d1", "from": 1, "until": 2, "day": 0}),
         ("tok-scanner", "POST", "/plans", {"day": 0, "slots": 1}),
         ("tok-scanner", "POST", "/tokens", {"role": "scanner", "token": "x3", "day": 0}),
         ("tok-scanner", "GET", "/deployments/d1", None),
         ("tok-scanner", "GET", "/exposures", None),
         ("tok-scanner", "GET", "/advisories/A1", None),
         ("tok-scanner", "GET", "/summary", None),
-        # ops cannot publish releases/advisories/exploited or submit scans
+        # ops cannot publish releases/yanks/advisories/exploited or submit scans
         ("tok-ops", "POST", "/releases", {"package": "libz", "version": "1.0.0", "day": 0}),
+        ("tok-ops", "POST", "/yanks", {"package": "libz", "version": "1.0.0", "day": 0}),
         ("tok-ops", "POST", "/advisories", {"advisory_id": "A2", "package": "libz", "ranges": [{"introduced": None, "fixed": None}], "severity": 10, "likelihood": 10, "day": 0}),
         ("tok-ops", "POST", "/advisories/A1/exploited", {"day": 0}),
         ("tok-ops", "POST", "/deployments/d1/scans", {"day": 0, "packages": []}),
