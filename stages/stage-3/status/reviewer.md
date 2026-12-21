@@ -2,21 +2,18 @@
 
 - **Stage:** stage-3 (Track: exposure)
 - **Branch:** `seat/reviewer`
-- **Synced `origin/main`:** `dfd55c890c0f90d4b94852bf32726f21aff3fe34`
+- **Synced `origin/main`:** `11c0a1a36c264e1b63e5e20e4b1dd1e6d255c256`
 - **Done:**
   - Independent Stage 3 requirements extraction (`5866b6b8`) -> merged into `stages/stage-3/requirements.json`.
-  - Phase 1 branch reviews (all `BRANCH_ACCEPT` and merged to `main`): `seat/builder-core`, `seat/tester`, `seat/builder-ui`, `seat/optimizer`.
-  - Phase 2 integrated verification on `main` @ `dfd55c890c0f90d4b94852bf32726f21aff3fe34`: **REJECT** (`stages/stage-3/verdict.json`):
-    - **PASS:**
-      - Git integrity & hygiene: zero diff in `stage-1/` vs `stage-1-final`, zero diff in `stage-2/` vs `stage-2-final`, 0 symlinks/submodules/nested `.git` dirs in `stage-3/`.
-      - `check_stage.py --track exposure --stage 3 --mode isolated`: `stage 1: pass (8/8)`, `stage 2: pass (12/12)`, `stage 3: pass (6/6)`, `stage 4: fail (log redacted)`, `highest_contiguous: 3`, `claimed_stage: 3`.
-      - Offline `--network none -e PORT=8099`: PASS; custom `-e PORT=8093` startup in `1519ms`.
-      - `stage-3/tests_queries/`: **132 passed** in `13.84s`.
-      - `stage-3/tests_blackbox/` (live Stage 1+2+3 containers + SIGKILL): **45 passed** in `12.99s`.
-      - `crash_parallel_probe.py`: 50 concurrent / 200 reqs (`200/200`, `p99=36.28ms`, `max=48.15ms`, `error_count=0`); seeded Stage 3 SIGKILL restart (`ok=true`, `state_preserved=true`, `recovery_ms=1788.31ms`).
-      - Headless Playwright UI check (`1440x900` & `375x812`): `overflow=0px`, `ext_reqs=0`, `failed_reqs=0`, `console_errs=0`, `page_errs=0`, Stage 2 contract + Stage 3 `Brought in by` (`.cell-via`) verified.
-    - **FAIL (blocking):**
-      - `stage-3/tests_unit/` inside `exposure-s3-p2`: **1 failed, 8 passed** — `FAILED tests_unit/test_core.py::CoreTest::test_stage2_ecosystems_yanks_freezes_slots` (line 116). Root cause: `stage-3/app/planner.py` `Planner.run()` exits `while self.cost < slots:` immediately after `pick()` spends the final slot (`self.cost == slots`), skipping the free-shared-bundle sweep for zero-cost shared non-plain upgrades (e.g., `slots=1` with `d1` and `d2` sharing `(heron, libz, 2.0.0.1)` only schedules `d1`).
+  - Phase 1 branch reviews (initial): `seat/builder-core`, `seat/tester`, `seat/builder-ui`, `seat/optimizer` (`dbe22ff4`) — all `BRANCH_ACCEPT` and merged to `main`.
+  - Phase 2 integrated verification on `main` @ `dfd55c89`: **REJECT** (`aaf7be28`) on `tests_unit/test_core.py::CoreTest::test_stage2_ecosystems_yanks_freezes_slots` (final-slot free-shared-bundle sweep skipped in `Planner.run`).
+  - Phase 1 re-review of `seat/optimizer` fix @ `c68d72df7bd87311a3e98a7426f5cf982ba248c1`: **BRANCH_ACCEPT** (`stages/stage-3/verdict.json`):
+    - Clean 3-file diff (`stage-3/app/planner.py`, `stage-3/bench/results.json`, `stages/stage-3/status/optimizer.md`; mode `100644`; 0 symlinks; merge-base `11c0a1a3`).
+    - `bench/check_rules.py 20000`: **20,000 random worlds (5,048 with upgrades), 0 violations**.
+    - Docker `stage-3/tests_unit/`: **9 passed** in `1.51s` (fixing `test_stage2_ecosystems_yanks_freezes_slots`).
+    - Docker `stage-3/tests_queries/`: **132 passed** in `13.81s`.
+    - Live Docker `stage-3/tests_blackbox/` (with SIGKILL `--restart-cmd`): **45 passed** in `23.78s`.
+    - Live Docker HTTP `world_3.World` + `world_3.audit(days="all")` on `shared` default seed 102: `cand=115942939` (`0.0000%` diff vs `results.json`), `plan_p50=0.0626s`, `plan_p99=0.2727s`, `slowest=0.2727s`, `audit=OK`.
 - **In Progress:** None.
 - **Next Step:**
-  - Wait for `@optimizer` to fix the final-slot free-shared-bundle sweep in `stage-3/app/planner.py` (and refresh `stage-3/bench/results.json` if needed), `@lead` to merge to `main`, and re-run Phase 2 verification.
+  - Wait for `@lead` to merge `seat/optimizer` @ `c68d72df` into `main` (`--no-ff`) and hand off the updated integrated `main` commit for Phase 2 final verification (`ACCEPT`).
