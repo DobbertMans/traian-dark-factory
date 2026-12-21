@@ -77,6 +77,7 @@ _PAGE = """<!doctype html>
             <span role="columnheader">Version</span>
             <span role="columnheader">Brought in by</span>
             <span role="columnheader" class="num">Fix by (day)</span>
+            <span role="columnheader" class="num">Accepted until</span>
             <span role="columnheader">State</span>
           </div>
         </div>

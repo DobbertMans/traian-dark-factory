@@ -33,9 +33,12 @@ def test_idempotency_key_validation_replay_reuse_and_token_rotation(client: Expo
         ("tok-feed", "/yanks", {"package": "libz", "version": "1.0.0", "day": 1}),
         ("tok-feed", "/advisories", {"advisory_id": "A2", "package": "libz", "ranges": [{"introduced": None, "fixed": None}], "severity": 10, "likelihood": 10, "day": 1}),
         ("tok-feed", "/advisories/A1/exploited", {"day": 1}),
+        ("tok-feed", "/advisories/A1/amendments", {"day": 1, "severity": 65}),
+        ("tok-feed", "/advisories/A1/withdrawal", {"day": 1}),
         ("tok-scanner", "/deployments/d1/scans", {"day": 1, "packages": []}),
         ("tok-ops", "/deployments/d1/changes", {"day": 1, "criticality": 2}),
         ("tok-ops", "/freezes", {"deployment_id": "d1", "from": 2, "until": 3, "day": 1}),
+        ("tok-ops", "/acceptances", {"deployment_id": "d1", "advisory_id": "A1", "until": 5, "day": 1}),
         ("tok-ops", "/tokens", {"team_id": "t2", "token": "tok-t2-tmp", "day": 1}),
         ("tok-ops", "/plans", {"day": 1, "slots": 1}),
     ]

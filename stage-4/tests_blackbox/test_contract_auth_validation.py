@@ -23,6 +23,8 @@ def test_unauthenticated_requests_rejected(client: ExposureClient, reset_state: 
             "severity": 50, "likelihood": 100, "day": 0,
         }),
         ("POST", "/advisories/A1/exploited", {"day": 0}),
+        ("POST", "/advisories/A1/amendments", {"day": 0, "severity": 50}),
+        ("POST", "/advisories/A1/withdrawal", {"day": 0}),
         ("GET", "/advisories/A1", None),
         ("POST", "/deployments/d1/scans", {"day": 0, "packages": []}),
         ("GET", "/deployments/d1", None),
@@ -33,6 +35,7 @@ def test_unauthenticated_requests_rejected(client: ExposureClient, reset_state: 
         ("GET", "/summary", None),
         ("POST", "/yanks", {"package": "libz", "version": "1.0.0", "day": 0}),
         ("POST", "/freezes", {"deployment_id": "d1", "from": 1, "until": 2, "day": 0}),
+        ("POST", "/acceptances", {"deployment_id": "d1", "advisory_id": "A1", "until": 5, "day": 0}),
     ]
     for method, path, body in endpoints:
         kw = {"json_body": body} if body is not None else {}
@@ -60,6 +63,8 @@ def test_role_authorization_matrix_and_team_404_isolation(client: ExposureClient
         ("tok-t1", "POST", "/releases", {"package": "libz", "version": "1.0.0", "day": 0}),
         ("tok-t1", "POST", "/advisories", {"advisory_id": "A2", "package": "libz", "ranges": [{"introduced": None, "fixed": None}], "severity": 10, "likelihood": 10, "day": 0}),
         ("tok-t1", "POST", "/advisories/A1/exploited", {"day": 0}),
+        ("tok-t1", "POST", "/advisories/A1/amendments", {"day": 0, "severity": 50}),
+        ("tok-t1", "POST", "/advisories/A1/withdrawal", {"day": 0}),
         ("tok-t1", "POST", "/deployments/d1/scans", {"day": 0, "packages": []}),
         ("tok-t1", "POST", "/deployments/d1/changes", {"day": 0, "criticality": 2}),
         ("tok-t1", "POST", "/plans", {"day": 0, "slots": 1}),
@@ -71,6 +76,7 @@ def test_role_authorization_matrix_and_team_404_isolation(client: ExposureClient
         ("tok-feed", "POST", "/deployments/d1/scans", {"day": 0, "packages": []}),
         ("tok-feed", "POST", "/deployments/d1/changes", {"day": 0, "criticality": 2}),
         ("tok-feed", "POST", "/freezes", {"deployment_id": "d1", "from": 1, "until": 2, "day": 0}),
+        ("tok-feed", "POST", "/acceptances", {"deployment_id": "d1", "advisory_id": "A1", "until": 5, "day": 0}),
         ("tok-feed", "POST", "/plans", {"day": 0, "slots": 1}),
         ("tok-feed", "POST", "/tokens", {"role": "feed", "token": "x2", "day": 0}),
         ("tok-feed", "GET", "/deployments/d1", None),
@@ -82,8 +88,11 @@ def test_role_authorization_matrix_and_team_404_isolation(client: ExposureClient
         ("tok-scanner", "POST", "/yanks", {"package": "libz", "version": "1.0.0", "day": 0}),
         ("tok-scanner", "POST", "/advisories", {"advisory_id": "A2", "package": "libz", "ranges": [{"introduced": None, "fixed": None}], "severity": 10, "likelihood": 10, "day": 0}),
         ("tok-scanner", "POST", "/advisories/A1/exploited", {"day": 0}),
+        ("tok-scanner", "POST", "/advisories/A1/amendments", {"day": 0, "severity": 50}),
+        ("tok-scanner", "POST", "/advisories/A1/withdrawal", {"day": 0}),
         ("tok-scanner", "POST", "/deployments/d1/changes", {"day": 0, "criticality": 2}),
         ("tok-scanner", "POST", "/freezes", {"deployment_id": "d1", "from": 1, "until": 2, "day": 0}),
+        ("tok-scanner", "POST", "/acceptances", {"deployment_id": "d1", "advisory_id": "A1", "until": 5, "day": 0}),
         ("tok-scanner", "POST", "/plans", {"day": 0, "slots": 1}),
         ("tok-scanner", "POST", "/tokens", {"role": "scanner", "token": "x3", "day": 0}),
         ("tok-scanner", "GET", "/deployments/d1", None),
@@ -95,6 +104,8 @@ def test_role_authorization_matrix_and_team_404_isolation(client: ExposureClient
         ("tok-ops", "POST", "/yanks", {"package": "libz", "version": "1.0.0", "day": 0}),
         ("tok-ops", "POST", "/advisories", {"advisory_id": "A2", "package": "libz", "ranges": [{"introduced": None, "fixed": None}], "severity": 10, "likelihood": 10, "day": 0}),
         ("tok-ops", "POST", "/advisories/A1/exploited", {"day": 0}),
+        ("tok-ops", "POST", "/advisories/A1/amendments", {"day": 0, "severity": 50}),
+        ("tok-ops", "POST", "/advisories/A1/withdrawal", {"day": 0}),
         ("tok-ops", "POST", "/deployments/d1/scans", {"day": 0, "packages": []}),
     ]
     for tok, method, path, body in forbidden_cases:

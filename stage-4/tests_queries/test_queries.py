@@ -56,7 +56,8 @@ def test_advisory_shape_and_exploited(world):
     adv = world.get("/advisories/A1").json()["advisory"]
     assert adv == {"advisory_id": "A1", "ecosystem": "plain", "package": "libz",
                    "ranges": [{"introduced": "1.0.0", "fixed": "1.2.0"}],
-                   "severity": 95, "likelihood": 100, "published_day": 1, "exploited_day": None}
+                   "severity": 95, "likelihood": 100, "published_day": 1, "exploited_day": None,
+                   "amended_day": None, "withdrawn_day": None}
     world.ok("/advisories/A1/exploited", "feed", {"day": 9})
     assert world.get("/advisories/A1").json()["advisory"]["exploited_day"] == 9
 
@@ -86,7 +87,8 @@ def test_exposures_order_and_shape(world):
     assert r.json()["has_more"] is False
     first = r.json()["exposures"][0]
     assert first == {"deployment_id": "d1", "advisory_id": "A1", "ecosystem": "plain", "package": "libz", "version": "1.0.0",
-                     "via": ["libz"], "opened_day": 2, "fix_by": 9, "exploited": False, "overdue": False}
+                     "via": ["libz"], "opened_day": 2, "fix_by": 9, "exploited": False, "overdue": False,
+                     "accepted_until": None}
     by_key = dict(zip(keys_of(r), r.json()["exposures"]))
     assert by_key["d1/A2"]["fix_by"] == 32
     assert by_key["d1/A3"]["fix_by"] == 182
