@@ -1,25 +1,30 @@
 {
   "stage": "stage-4",
   "phase": "phase-1-branch-review",
-  "seat": "tester",
-  "reviewed_commit": "006989f53968ed1c0870a39d73b348ca19a61f1d",
+  "seat": "builder-core",
+  "reviewed_commit": "ebbf56429d6e228bfc5bc526b24621ea492f4980",
   "base_main_commit": "4b23cacf60d07dfe81767990d2f734de2e257929",
   "decision": "BRANCH_ACCEPT",
   "checks_run": [
     {
-      "command": "git diff --name-status 4b23cacf60d07dfe81767990d2f734de2e257929 006989f53968ed1c0870a39d73b348ca19a61f1d",
+      "command": "git diff --name-status 4b23cacf60d07dfe81767990d2f734de2e257929 ebbf56429d6e228bfc5bc526b24621ea492f4980 && git merge-tree --write-tree origin/main ebbf56429d6e228bfc5bc526b24621ea492f4980",
       "exit_code": 0,
-      "summary": "8 files changed strictly within tester ownership (stage-4/tests_blackbox/{conftest,test_contract_auth_validation,test_idempotency_transfer_concurrency,test_amendments_withdrawals_exploits,test_late_scans_and_known,test_acceptances_and_stage4_plans,test_stage3_upgrade_persistence_and_dashboard}.py, stages/stage-4/status/tester.md); zero diff in stage-1/, stage-2/, stage-3/ vs stage-3-final; zero symlinks, submodules, or nested .git directories; ZERO app/ imports (strictly black-box)."
+      "summary": "5 owned files changed (stage-4/app/{main,mutations,storage}.py, stage-4/tests_unit/test_scale.py, stages/stage-4/status/builder-core.md); zero edits to queries.py/dashboard.py/static/planner.py; zero diff in stage-1/2/3/ vs stage-3-final; zero symlinks/submodules; MERGE_CLEAN_OK with current origin/main (9cd1bb95b9b636d160502318b496f0068266ede4)."
     },
     {
-      "command": "pytest -q /repo/stage-4/tests_blackbox --base-url http://127.0.0.1:18104 --stage1-url http://127.0.0.1:18101 --stage2-url http://127.0.0.1:18102 --stage3-url http://127.0.0.1:18103 --restart-cmd \"docker kill -s KILL rt-s4 && docker start rt-s4\" (inside df-harness-runner with Playwright)",
+      "command": "docker run --rm ... python -m unittest discover -s tests_unit -t . -v (3 consecutive runs inside built stage-4 Docker image)",
       "exit_code": 0,
-      "summary": "60 passed, 0 skipped, 0 failed in 17.93s against live Stage 1/2/3/4 Docker containers (including all 4 SIGKILL crash_parallel_probe restart tests, live Stage 1->4 / 2->4 / 3->4 upgrade floor tests, Stage 4 Rule 3/Rule 4 black-box verifier, and both Playwright desktop/mobile UI tests)."
+      "summary": "All 3 runs passed 14/14 OK (4.081s, 4.074s, 4.067s). Scale timings inside Docker: /summary 28-30ms, /exposures?limit=500 32-36ms, /summary?as_of=45 79-86ms, /summary?as_of=30&known=60 553-566ms, /exposures?as_of=40&known=80&limit=500 460-478ms, /summary?as_of=88&known=89 77-82ms (all well under 0.8s and 1.0s R4-001 budget)."
+    },
+    {
+      "command": "Docker cold rebuild timing + 91-comparison 4-ecosystem differential cache fuzz + Store._load reload verification",
+      "exit_code": 0,
+      "summary": "Cold un-prewarmed /summary dropped from 1,075.8ms to 738.5ms (< 0.8s); warm /summary 28.4ms; incremental after 1 scan 72.3ms; Store._load pre-builds state._now on restart; 91/91 exact match between cached State and fresh replay across plain/wren/heron/crane with interleaved reads, amendments, withdrawals, late scans, exploits, and acceptances."
     }
   ],
   "ui_check": {
-    "status": "pass",
-    "notes": "Both Playwright black-box dashboard tests (test_dashboard_browser_ui_flow_and_viewports and test_stage4_dashboard_reflects_accepted_risk_amendments_and_late_scans) executed and passed at 1440x900 and 375x812 with zero skips."
+    "status": "not_applicable",
+    "notes": "Backend-only latency fix; dashboard.py and static/ untouched."
   },
   "issues": []
 }
