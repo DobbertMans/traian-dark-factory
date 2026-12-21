@@ -2,19 +2,21 @@
 
 - **Stage:** stage-3 (Track: exposure)
 - **Branch:** `seat/reviewer`
-- **Synced `origin/main`:** `05259f9`
+- **Synced `origin/main`:** `dfd55c890c0f90d4b94852bf32726f21aff3fe34`
 - **Done:**
-  - Independently extracted 18 Stage 3 requirements (`R3-001`–`R3-018`) into `stages/stage-3/requirements_reviewer.json` (`5866b6b8`) — merged into `stages/stage-3/requirements.json` (`main` @ `dc44aa61`).
-  - Phase 1 review of `seat/builder-core` Stage 3 bootstrap @ `fb28967e2d738cc5bd97b249d0b2a24e5e3b3b8f`: **BRANCH_ACCEPT** (`fbe5dfbe2ab067057d067797566af1e1343b02d1`) — merged to `main` @ `a9e22677`.
-  - Phase 1 review of `seat/tester`: `REJECT` on `6c59b3ac` (`8c6e3dfb` — crane `"1.0.dev0"` valid syntax), then **BRANCH_ACCEPT** on `42d7dab96c1d25b46b8f9f8fcb1bdf1e8caaf8f5` (`fb74c4a57c2186b222545c7ef2dc188dfd8c6154`) — merged to `main` @ `2c449d68`.
-  - Phase 1 review of `seat/builder-ui` @ `81b6e5ba0176676b46a2485805a3fa3956c12efd`: **BRANCH_ACCEPT** (`719a928f2c7a17c4bee21b4aabd8e1ea2b42fec3`) — merged to `main` @ `133b4d41`.
-  - Phase 1 review of `seat/optimizer` @ `dbe22ff4a6849322784ab86435a99761ce861000`: **BRANCH_ACCEPT** (`stages/stage-3/verdict.json`):
-    - Clean ownership (11 files in `stage-3/app/planner.py`, `stage-3/bench/`, `stages/stage-3/status/optimizer.md`; mode `100644`; 0 symlinks/submodules; zero external URLs/secrets; `stage-1/`, `stage-2/`, and all other `stage-3/` modules untouched).
-    - `bench/check_rules.py 20000`: `20000 random worlds (5048 with upgrades): no rule 3/4 violation`.
-    - Adversarial edge-case suite passed (api/worker/libz 3-pkg co-upgrade, negative-gain Phase 2 Rule 4 override, shared non-plain slot co-upgrade, pre-existing broken edge independence, heron `2.0`/`2.0.0` equivalence, 7-pkg deep chain > `depth=5`, yanked/frozen/window/slots=0, `State` immutability).
-    - Docker `stage-3/tests_queries/`: **132 passed** in 14.05s.
-    - Live Docker `stage-3/tests_blackbox/` (with SIGKILL `--restart-cmd`): **45 passed** in 24.40s.
-    - Live Docker HTTP `world_3.World` + `world_3.audit(days="all")` reproduced `bench/results.json` bit-for-bit (`diff=0.0000%`) across all 3 profiles (`standard`/101 `117420479`, `shared`/102 `119044899`, `staggered`/102 `119942488`), `plan_p99 <= 0.316s`, `slowest <= 0.316s`, `audit=OK`; small baseline vs candidate verified (`ratio` `0.5307`/`0.4381`/`0.5235`).
+  - Independent Stage 3 requirements extraction (`5866b6b8`) -> merged into `stages/stage-3/requirements.json`.
+  - Phase 1 branch reviews (all `BRANCH_ACCEPT` and merged to `main`): `seat/builder-core`, `seat/tester`, `seat/builder-ui`, `seat/optimizer`.
+  - Phase 2 integrated verification on `main` @ `dfd55c890c0f90d4b94852bf32726f21aff3fe34`: **REJECT** (`stages/stage-3/verdict.json`):
+    - **PASS:**
+      - Git integrity & hygiene: zero diff in `stage-1/` vs `stage-1-final`, zero diff in `stage-2/` vs `stage-2-final`, 0 symlinks/submodules/nested `.git` dirs in `stage-3/`.
+      - `check_stage.py --track exposure --stage 3 --mode isolated`: `stage 1: pass (8/8)`, `stage 2: pass (12/12)`, `stage 3: pass (6/6)`, `stage 4: fail (log redacted)`, `highest_contiguous: 3`, `claimed_stage: 3`.
+      - Offline `--network none -e PORT=8099`: PASS; custom `-e PORT=8093` startup in `1519ms`.
+      - `stage-3/tests_queries/`: **132 passed** in `13.84s`.
+      - `stage-3/tests_blackbox/` (live Stage 1+2+3 containers + SIGKILL): **45 passed** in `12.99s`.
+      - `crash_parallel_probe.py`: 50 concurrent / 200 reqs (`200/200`, `p99=36.28ms`, `max=48.15ms`, `error_count=0`); seeded Stage 3 SIGKILL restart (`ok=true`, `state_preserved=true`, `recovery_ms=1788.31ms`).
+      - Headless Playwright UI check (`1440x900` & `375x812`): `overflow=0px`, `ext_reqs=0`, `failed_reqs=0`, `console_errs=0`, `page_errs=0`, Stage 2 contract + Stage 3 `Brought in by` (`.cell-via`) verified.
+    - **FAIL (blocking):**
+      - `stage-3/tests_unit/` inside `exposure-s3-p2`: **1 failed, 8 passed** — `FAILED tests_unit/test_core.py::CoreTest::test_stage2_ecosystems_yanks_freezes_slots` (line 116). Root cause: `stage-3/app/planner.py` `Planner.run()` exits `while self.cost < slots:` immediately after `pick()` spends the final slot (`self.cost == slots`), skipping the free-shared-bundle sweep for zero-cost shared non-plain upgrades (e.g., `slots=1` with `d1` and `d2` sharing `(heron, libz, 2.0.0.1)` only schedules `d1`).
 - **In Progress:** None.
 - **Next Step:**
-  - Wait for `@lead` to merge `seat/optimizer` into `main` and hand off the integrated `main` commit for Phase 2 full verification (`check_stage.py --mode isolated`, black-box + transfer + `crash_parallel_probe.py`, and Playwright UI check).
+  - Wait for `@optimizer` to fix the final-slot free-shared-bundle sweep in `stage-3/app/planner.py` (and refresh `stage-3/bench/results.json` if needed), `@lead` to merge to `main`, and re-run Phase 2 verification.
