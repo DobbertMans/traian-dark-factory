@@ -313,6 +313,7 @@ async def import_(request: Request):
         log = log + [{"op": "floor", "args": {"day": hi, "as_of": doc["format"] != V3_FORMAT, "late": True}}]
     try:
         state = mutations.replay(log)
+        state.now()   # pre-build timelines within the import budget
         rows = {(s_, k): v for s_, k, v in idem}
     except Exception:
         raise bad

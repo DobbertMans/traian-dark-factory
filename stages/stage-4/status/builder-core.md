@@ -6,5 +6,5 @@
   v3/v2/v1 import with scan/known floors (+ as_of floor for v2/v1); export v4; minimal queries/planner contract updates.
 - Verified: unittest 13 OK; docker build; real stage-3 export -> stage-4 import (204, amended/withdrawn null, replay verbatim,
   late-scan floor 409 also after SIGKILL); inherited blackbox 44 passed 1 skipped; restart probe preserved; p99 56ms.
-- Perf note: as_of+known at 1800 scans ~280ms (grows with history) — watch at full scale.
+- Perf: acceptance index; cached per-package sorted advisory events merged per deployment; memoized range checks; timelines pre-built at startup/import; Docker test_scale: cold /summary 11ms, worst as_of+known 218ms (budget assert 0.8s).
 - Next: after merge, never edit queries/planner/dashboard/static.

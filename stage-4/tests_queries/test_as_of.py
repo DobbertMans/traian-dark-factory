@@ -47,7 +47,7 @@ def test_exposure_as_it_was_before_the_exploit(history, day):
     (exp,) = exposures(history, day)
     assert exp == {"deployment_id": "d1", "advisory_id": "A1", "ecosystem": "plain", "package": "libz",
                    "version": "1.0.0", "via": ["libz"], "opened_day": 2, "fix_by": 9,
-                   "exploited": False, "overdue": False}
+                   "exploited": False, "overdue": False, "accepted_until": None}
 
 
 @pytest.mark.parametrize("day", [6, 7])
