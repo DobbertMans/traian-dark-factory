@@ -134,6 +134,64 @@ class CoreTest(unittest.TestCase):
         self.assertEqual((r.status_code, r.json()), (201, resp))
         self.assertEqual(self.post("/releases", "F", {"package": "libz", "version": "1.1.0", "day": 2}, "k2").json()["error"]["code"], "stale_time")
 
+    def _example(self, slots, day=7):
+        P = self.post
+        rel = lambda pkg, v, req, k: P("/releases", "F", dict({"ecosystem": "wren", "package": pkg, "version": v, "day": 0}, **({"requires": req} if req else {})), k)
+        lt11 = [{"package": "libz", "range": {"introduced": None, "fixed": "1.1.0"}}]
+        r = rel("libz", "1.0.0", None, "r1"); self.assertEqual(r.json()["release"]["requires"], [])
+        rel("libz", "1.1.0", None, "r2"); rel("libz", "2.0.0", None, "r3")
+        rel("api", "1.0.0", lt11, "r4"); rel("worker", "1.0.0", lt11, "r5")
+        r = rel("api", "2.0.0", [{"package": "libz", "range": {"introduced": "1.1.0", "fixed": None}}], "r6")
+        self.assertEqual(r.json()["release"]["requires"], [{"package": "libz", "range": {"introduced": "1.1.0", "fixed": None}}])
+        rel("worker", "2.0.0", [{"package": "libz", "range": {"introduced": "1.1.0", "fixed": "2.0.0"}}], "r7")
+        P("/deployments/d1/scans", "S", {"day": 1, "packages": [{"ecosystem": "wren", "package": p, "version": "1.0.0"} for p in ("libz", "api", "worker")]}, "s1")
+        P("/advisories", "F", {"advisory_id": "A1", "ecosystem": "wren", "package": "libz", "ranges": [{"introduced": None, "fixed": "1.1.0"}],
+                               "severity": 50, "likelihood": 1, "day": 2}, "a1")
+        return P("/plans", "O", {"day": day, "slots": slots}, "p")
+
+    def test_stage3_requires_via_and_coupgrade(self):
+        p = self._example(3).json()["plan"]["upgrades"]
+        self.assertEqual(sorted((u["package"], u["version"]) for u in p), [("api", "2.0.0"), ("libz", "1.1.0"), ("worker", "2.0.0")])
+        ex = self.c.get("/exposures", headers=H("O")).json()["exposures"]
+        self.assertEqual(ex[0]["via"], ["api", "worker"])
+        bad = {"ecosystem": "wren", "package": "x", "version": "1.0.0", "day": 7, "requires": [{"package": "x", "range": {"introduced": None, "fixed": None}}]}
+        self.assertEqual(self.post("/releases", "F", bad, "b1").status_code, 422)
+
+    def test_stage3_two_slots_no_plan(self):
+        self.assertEqual(self._example(2).json()["plan"]["upgrades"], [])
+
+    def test_stage3_as_of(self):
+        self._example(3)
+        self.post("/deployments/d1/scans", "S", {"day": 8, "packages": [{"ecosystem": "wren", "package": "libz", "version": "1.1.0"}]}, "s9")
+        self.post("/deployments/d1/changes", "O", {"day": 9, "criticality": 5}, "c9")
+        g = lambda q: self.c.get(q, headers=H("O"))
+        self.assertEqual(g("/exposures").json()["exposures"], [])
+        old = g("/exposures?as_of=7").json()["exposures"]
+        self.assertEqual((old[0]["version"], old[0]["via"]), ("1.0.0", ["api", "worker"]))
+        self.assertEqual(g("/exposures?as_of=1").json()["exposures"], [])
+        self.assertEqual(g("/summary?as_of=7").json(), {"day": 7, "open_exposures": 1, "overdue": 0, "exploited_open": 0, "risk": 150})
+        d = g("/deployments/d1?as_of=8").json()["deployment"]
+        self.assertEqual((d["criticality"], d["last_scan_day"], len(d["packages"])), (3, 8, 1))
+        self.assertIsNone(g("/deployments/d1?as_of=0").json()["deployment"]["last_scan_day"])
+        for bad in ("10", "-1", "x", "01"):
+            self.assertEqual(g("/exposures?as_of=" + bad).status_code, 422, bad)
+        self.assertEqual(g("/exposures?limit=0&as_of=x").json()["error"]["message"].startswith("limit"), True)
+
+    def test_import_older_doc_sets_floor(self):
+        import hashlib, json
+        log = [{"op": "reset", "args": {"teams": [["t1", "T1"]], "deployments": [["d1", "t1", 3, [0]]], "feed": "F", "scanner": "S", "ops": "O"}},
+               {"op": "releases", "args": {"ecosystem": "heron", "package": "libz", "version": "1.0", "day": 5}}]
+        c = lambda x: json.dumps(x, sort_keys=True, separators=(",", ":"))
+        sig = hashlib.sha256(("exposure-stage2-export" + c(log) + c([])).encode()).hexdigest()
+        self.assertEqual(self.c.post("/_test/import", json={"format": "exposure-export-v2", "log": log, "idem": [], "sig": sig}).status_code, 204)
+        self.assertEqual(self.c.get("/summary?as_of=4", headers=H("O")).status_code, 422)
+        self.assertEqual(self.c.get("/summary?as_of=5", headers=H("O")).status_code, 200)
+        exp = self.c.get("/_test/export").json()
+        self.restart()
+        self.assertEqual(self.c.get("/summary?as_of=4", headers=H("O")).status_code, 422)
+        self.c.post("/_test/import", json=exp)
+        self.assertEqual(self.c.get("/summary?as_of=4", headers=H("O")).status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

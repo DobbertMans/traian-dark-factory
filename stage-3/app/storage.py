@@ -35,6 +35,16 @@ class State:
     exposures[(dep_id, adv_id)] = {deployment_id, advisory_id, ecosystem, package, pk, opened_day, fix_by}
       (exposure_view() gives the public dict incl. version/exploited/overdue)
     plans[day] = {day, slots, upgrades}; max_day (alias highest_day).
+
+    Stage 3:
+    release_requires[(pk, key)] = [(required pk, (intro key|None, fixed key|None))]
+    release_requires_text[(pk, key)] = [{"package", "range": {"introduced", "fixed"}}]
+    deployments[id]["scans"] = [(day, packages, package_text)]  (history, oldest first)
+    deployments[id]["attrs"] = [(day, criticality, windows)]    (history, oldest first)
+    all_exposures = every exposure ever opened (open ones have closed_day None)
+    min_as_of_day = floor for `as_of` after importing an older-stage export
+    via(dep, pk) -> top-level package names reaching pk;  rule3_ok(dep_id, {pk: key})
+    parse_as_of(raw) -> int (422 on bad);  view_at(day) -> read-only State-like snapshot
     """
 
     @property
@@ -59,6 +69,10 @@ class State:
         self.closed_exposures: list[dict] = []
         self.plans: dict[int, dict] = {}
         self.max_day = 0
+        self.release_requires: dict[tuple, list] = {}
+        self.release_requires_text: dict[tuple, list] = {}
+        self.all_exposures: list[dict] = []
+        self.min_as_of_day = 0
 
     @staticmethod
     def in_range(v: tuple, rng: tuple) -> bool:
@@ -67,6 +81,78 @@ class State:
 
     def affects(self, adv: dict, v: tuple) -> bool:
         return any(self.in_range(v, r) for r in adv["ranges"])
+
+    def via(self, dep: dict, pk: tuple) -> list:
+        pkgs = dep["packages"]
+        edges = {p: [q for q, _ in self.release_requires.get((p, v), ()) if q in pkgs and q != p]
+                 for p, v in pkgs.items()}
+        required = {q for qs in edges.values() for q in qs}
+        out = set()
+        for top in pkgs:
+            if top in required:
+                continue
+            seen, stack = {top}, [top]
+            while stack:
+                x = stack.pop()
+                if x == pk:
+                    out.add(top[1])
+                    break
+                for q in edges[x]:
+                    if q not in seen:
+                        seen.add(q)
+                        stack.append(q)
+        return sorted(out)
+
+    def rule3_ok(self, dep_id: str, ups: dict) -> bool:
+        """Rule 3 (stage 3): after applying `ups` {pk: version key} together on the deployment,
+        every requirement of an upgraded package holds and every requirement on one holds."""
+        new = dict(self.deployments[dep_id]["packages"])
+        new.update(ups)
+        for p, v in new.items():
+            for q, rng in self.release_requires.get((p, v), ()):
+                if p in ups or q in ups:
+                    if q not in new or not self.in_range(new[q], rng):
+                        return False
+        return True
+
+    def parse_as_of(self, raw) -> int:
+        from .models import ApiError
+        if not isinstance(raw, str) or not raw.isascii() or not raw.isdigit() or len(raw) > 18 \
+                or (len(raw) > 1 and raw[0] == "0"):
+            raise ApiError(422, "validation_failed", "as_of must be a day")
+        d = int(raw)
+        if d > self.max_day or d < self.min_as_of_day:
+            raise ApiError(422, "validation_failed", "as_of out of range")
+        return d
+
+    def view_at(self, day: int) -> "State":
+        """State as it stood at the end of `day` (read-only; for queries)."""
+        if day >= self.max_day:
+            return self
+        v = State.__new__(State)
+        v.__dict__.update(self.__dict__)
+        v.max_day = day
+        v.advisories = {}
+        for aid, a in self.advisories.items():
+            if a["published_day"] <= day:
+                b = dict(a)
+                if b["exploited_day"] is not None and b["exploited_day"] > day:
+                    b["exploited_day"] = None
+                v.advisories[aid] = b
+        v.deployments = {}
+        for did, d in self.deployments.items():
+            nd = dict(d)
+            for ad, crit, win in d.get("attrs", ()):
+                if ad <= day:
+                    nd["criticality"], nd["windows"] = crit, list(win)
+            nd["packages"], nd["package_text"], nd["last_scan_day"] = {}, {}, None
+            for sd, pk, pt in d.get("scans", ()):
+                if sd <= day:
+                    nd["packages"], nd["package_text"], nd["last_scan_day"] = pk, pt, sd
+            v.deployments[did] = nd
+        v.exposures = {(e["deployment_id"], e["advisory_id"]): e for e in self.all_exposures
+                       if e["opened_day"] <= day and (e["closed_day"] is None or e["closed_day"] > day)}
+        return v
 
     def is_frozen(self, dep_id: str, day: int) -> bool:
         return any(f <= day <= u for f, u in self.freezes.get(dep_id, ()))
@@ -87,7 +173,9 @@ class State:
             "deployment_id": dep_id, "advisory_id": adv_id, "ecosystem": adv["ecosystem"],
             "package": adv["package"], "pk": adv["pk"],
             "opened_day": day, "fix_by": day + fix_by_offset(adv["severity"]),
+            "closed_day": None,
         }
+        self.all_exposures.append(self.exposures[(dep_id, adv_id)])
 
     def close_exposure(self, key: tuple, day: int) -> None:
         exp = self.exposures.pop(key)
@@ -101,6 +189,7 @@ class State:
             "deployment_id": exp["deployment_id"], "advisory_id": exp["advisory_id"],
             "ecosystem": exp["ecosystem"], "package": exp["package"],
             "version": dep["package_text"][exp["pk"]],
+            "via": self.via(dep, exp["pk"]),
             "opened_day": exp["opened_day"], "fix_by": exp["fix_by"],
             "exploited": adv["exploited_day"] is not None,
             "overdue": self.max_day > exp["fix_by"],
