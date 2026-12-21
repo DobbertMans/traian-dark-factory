@@ -1,6 +1,6 @@
 import _env  # noqa: F401
 import sys, time, pathlib
-import world_1 as w
+import world_2 as w
 from fake_service import FakeService
 import app.planner as pc
 import baseline
@@ -9,7 +9,7 @@ def run(seed, planner, params=None, audit=False, **kw):
     q = w.make_quarter(seed, **kw)
     svc = FakeService(planner, params)
     t = time.time()
-    world = w.World(q, svc, 1)
+    world = w.World(q, svc, 2)
     world.play()
     if audit:
         w.audit(world)
