@@ -86,7 +86,7 @@ def test_exposures_order_and_shape(world):
     assert r.json()["has_more"] is False
     first = r.json()["exposures"][0]
     assert first == {"deployment_id": "d1", "advisory_id": "A1", "ecosystem": "plain", "package": "libz", "version": "1.0.0",
-                     "opened_day": 2, "fix_by": 9, "exploited": False, "overdue": False}
+                     "via": ["libz"], "opened_day": 2, "fix_by": 9, "exploited": False, "overdue": False}
     by_key = dict(zip(keys_of(r), r.json()["exposures"]))
     assert by_key["d1/A2"]["fix_by"] == 32
     assert by_key["d1/A3"]["fix_by"] == 182

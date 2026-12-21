@@ -144,7 +144,7 @@ input, select {
   .table-head { position: static; width: auto; height: auto; overflow: visible; clip: auto; background: var(--bg); border-bottom: 1px solid var(--border); }
   .table-head .row { display: grid; padding: var(--s-2) var(--s-3); color: var(--muted); font-size: var(--fs-sm); font-weight: 700; }
   .table-head .row, .table-body .row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 1fr);
     gap: var(--s-3);
     align-items: center;
   }

@@ -1,6 +1,9 @@
 # builder-ui status (stage-3)
 
 - Role: `stage-3/app/queries.py`, `stage-3/app/dashboard.py`, `stage-3/app/static/`, `stage-3/tests_queries/`.
-- Done: merged origin/main (stage-3 base cd609a8b5d89884c5a5e2d5b87cb551ab267c41c or later).
-- In progress: waiting for the Stage 3 spec (Parts 2/3 and 3/3) and the builder-core bootstrap on main.
-- Next: harden queries (as_of after limit/after, min_as_of_day floor, via, end-of-day values), keep dashboard Stage 2 compliant, add tests.
+- Done: merged main @ a9e22677cbafd14861d7662d87686fb7065e2064. Core's bootstrap queries.py (as_of via state.parse_as_of / view_at,
+  checked after limit/after/ecosystem; 404 ids first) reviewed and left unchanged: behaviour verified by tests.
+  Dashboard: added a "Brought in by" column showing each exposure's `via` (no new data-testid; all Stage 2 testids unchanged).
+- Tests: `cd stage-3 && python -m pytest tests_queries` -> 132 passed (queries, ecosystems, dashboard page, via, as_of).
+- UI re-verified with Playwright at 375x812 and 1440x900: zero overflow, only same-host requests, refresh keeps token+ecosystem.
+- Next: fix anything the reviewer cites.
