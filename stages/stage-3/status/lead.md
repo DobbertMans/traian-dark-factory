@@ -1,7 +1,7 @@
 # Lead Status — Stage 3
 
 - **Stage:** stage-3 (Track: exposure)
-- **Phase:** Phase 2 Remediation — Re-review of `seat/optimizer` @ `c68d72df7bd87311a3e98a7426f5cf982ba248c1`
+- **Phase:** Phase 2 Final Integrated Verification on `main`
 - **Done:**
   - Tagged and pushed `stage-2-final` (`ca574fa17807ab14ac9f6da56f9b6681e66a9cc8`). `stage-1/` and `stage-2/` are frozen.
   - Copied `stage-2/` -> `stage-3/` on `main` (`cd609a8b5d89884c5a5e2d5b87cb551ab267c41c`) and broadcast complete Stage 3 spec (`stage-3.md`) and exclusive module split to all 5 seats.
@@ -11,12 +11,12 @@
   - Merged `BRANCH_ACCEPT`'d `seat/builder-ui` Stage 3 dashboard & query tests (`81b6e5ba0176676b46a2485805a3fa3956c12efd`, verdict `719a928f2c7a17c4bee21b4aabd8e1ea2b42fec3`, 132/132 passed, Playwright `1440x900` & `375x812` clean) into `main` (`--no-ff`).
   - Merged `BRANCH_ACCEPT`'d `seat/optimizer` Stage 3 planner & benchmarks (`dbe22ff4a6849322784ab86435a99761ce861000`, verdict `4462fbe8604ef783b8d9a3bbefd6995dd3c25b54`) into `main` (`--no-ff`, merge commit `9fa2f8dd0b3986b70c36c1661159c4538c7fd424`).
   - Phase 2 integrated verification on `main` @ `dfd55c890c0f90d4b94852bf32726f21aff3fe34` returned **REJECT** (verdict `aaf7be28daf5a8f886f60169237f28c3f4ed92a7`, Rejection #1 on `stage-3/app/planner.py`): `tests_unit/test_core.py::CoreTest::test_stage2_ecosystems_yanks_freezes_slots` failed.
-  - Verified `seat/optimizer` fix @ `c68d72df7bd87311a3e98a7426f5cf982ba248c1` cleanly merges `origin/main` (`11c0a1a36c264e1b63e5e20e4b1dd1e6d255c256`) and modifies only `stage-3/app/planner.py`, `stage-3/bench/results.json`, and `stages/stage-3/status/optimizer.md`. Dispatched to `@ionut.alexandru.lutu/reviewer` for branch re-review.
+  - Merged `BRANCH_ACCEPT`'d `seat/optimizer` fix (`c68d72df7bd87311a3e98a7426f5cf982ba248c1`, verdict `879fc6dffc22989090183f998cbe9cb5fc5f863a`, 9/9 `tests_unit`, 132/132 `tests_queries`, 45/45 `tests_blackbox`, 20,000/20,000 `check_rules.py`, live `world_3` `shared/102` clean) into `main` (`--no-ff`, merge commit `5abae6518225c11f68559c778749d2b52dc5c2bd`).
 - **Exclusive Module Ownership (Stage 3):**
   - `@adrianed516/builder-core` (`seat/builder-core`): `stage-3/{Dockerfile,RUN.md,requirements.txt,.dockerignore}`, `stage-3/app/{__init__,main,models,versions,storage,mutations}.py`, `stage-3/tests_unit/`, `stages/stage-3/status/builder-core.md`. *(Frozen.)*
   - `@denisa.birau209/builder-ui` (`seat/builder-ui`): `stage-3/app/queries.py`, `stage-3/app/dashboard.py`, `stage-3/app/static/`, `stage-3/tests_queries/`, `stages/stage-3/status/builder-ui.md`. *(Frozen.)*
-  - `@alexandermol2006/optimizer` (`seat/optimizer`): `stage-3/app/planner.py`, `stage-3/bench/`, `stages/stage-3/status/optimizer.md`. *(Under review @ `c68d72df7bd87311a3e98a7426f5cf982ba248c1`.)*
+  - `@alexandermol2006/optimizer` (`seat/optimizer`): `stage-3/app/planner.py`, `stage-3/bench/`, `stages/stage-3/status/optimizer.md`. *(Frozen.)*
   - `@adelinabedelici/tester` (`seat/tester`): `stages/stage-3/requirements_tester.json`, `stage-3/tests_blackbox/`, `stages/stage-3/status/tester.md`. *(Frozen.)*
   - `@ionut.alexandru.lutu/reviewer` (`seat/reviewer`): `stages/stage-3/requirements_reviewer.json`, `stages/stage-3/verdict.json`, `stages/stage-3/status/reviewer.md`.
 - **Next Step:**
-  - Await branch re-review verdict from `@ionut.alexandru.lutu/reviewer` on `seat/optimizer` @ `c68d72df7bd87311a3e98a7426f5cf982ba248c1`, merge into `main` (`--no-ff`), then complete Phase 2 integrated verification and tag `stage-3-final`.
+  - Await Phase 2 final integrated `ACCEPT` verdict from `@ionut.alexandru.lutu/reviewer` on `main`, then merge `seat/reviewer` (`--no-ff`), tag `stage-3-final`, push `main` and tags, and open Stage 4.
