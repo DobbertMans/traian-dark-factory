@@ -3,20 +3,19 @@ import time
 
 import baseline
 import app.planner as pc
-import world_3 as w
+import world_4 as w
 from fake_service import FakeService
 
 
 def run(seed, planner, params=None, audit=False, profile="standard", **kw):
     """Play one quarter in-process (planner under test behind a fake service); the world's rule 3/4
-    checks run on every plan, and `audit` also runs world_2's audit of everything reported."""
+    checks run on every plan (the full `world_4.audit` needs the real service: see http_check.py)."""
     q = w.make_quarter(seed, profile=profile, **kw)
     svc = FakeService(planner, params)
     t = time.time()
-    world = w.World(q, svc, 3)
+    world = w.World(q, svc, 4)
+    svc.world = world
     world.play()
-    if audit:
-        w.world_2.audit(world)
     return world.result.loss, svc, time.time() - t
 
 

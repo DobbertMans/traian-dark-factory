@@ -1,5 +1,5 @@
-"""Baseline (stage-3 starting policy) vs shipped planner on tuning and held-out seeds, every profile of
-world_3.PROFILES, with world_2's audit of everything reported on every candidate quarter.  Writes
+"""Baseline (stage-4 starting policy) vs shipped planner on tuning and held-out seeds, every profile of
+world_4.PROFILES, with the in-process world_4 rule 3/4 checks on every plan.  Writes
 bench/results.json.    python bench/report.py"""
 import _env  # noqa: F401
 import json
@@ -9,7 +9,7 @@ import pathlib
 import app.planner as pc
 import baseline
 from run_quarter import run
-from sweep import HELD, TUNE, sizes
+from sweep import HELD, TUNE, bases, sizes
 
 
 def pct(xs, q):
@@ -18,18 +18,18 @@ def pct(xs, q):
 
 
 def one(args):
-    split, (prof, size, seed) = args
-    lb, sb, _ = run(seed, baseline.baseline, None, profile=prof, **sizes(prof, size))
+    split, (prof, size, seed), lb = args
     lc, sc, _ = run(seed, pc.plan, pc.DEFAULT, audit=True, profile=prof, **sizes(prof, size))
     return dict(split=split, profile=prof, size=size, seed=seed, baseline_loss=lb, candidate_loss=lc,
                 ratio=round(lc / lb, 4), plan_p50_s=pct(sc.plan_times, .5), plan_p99_s=pct(sc.plan_times, .99),
-                plan_max_s=round(max(sc.plan_times), 4), audit="ok")
+                plan_max_s=round(max(sc.plan_times), 4), rules="world_4 rule 3/4 checks passed on every plan")
 
 
 if __name__ == "__main__":
-    jobs = [("tune", s) for s in TUNE] + [("held", s) for s in HELD]
+    seeds = [("tune", s) for s in TUNE] + [("held", s) for s in HELD]
     with mp.Pool(max(1, mp.cpu_count() - 1)) as pool:
-        rows = pool.map(one, jobs)
+        losses = bases(pool, [s for _, s in seeds])     # starting-policy losses (cached: it is slow)
+        rows = pool.map(one, [(sp, s, lb) for (sp, s), lb in zip(seeds, losses)])
     summary = {}
     for split in ("tune", "held"):
         r = [x for x in rows if x["split"] == split]
