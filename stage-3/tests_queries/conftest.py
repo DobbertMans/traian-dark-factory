@@ -43,10 +43,12 @@ class Api:
         assert r.status_code in (200, 201), r.text
         return r.json()
 
-    def release(self, package, version, day=0, ecosystem=None):
+    def release(self, package, version, day=0, ecosystem=None, requires=None):
         body = {"package": package, "version": version, "day": day}
         if ecosystem:
             body["ecosystem"] = ecosystem
+        if requires is not None:
+            body["requires"] = requires
         return self.ok("/releases", "feed", body)
 
     def advisory(self, advisory_id, package, ranges, severity, day, likelihood=100, ecosystem=None):
@@ -55,6 +57,12 @@ class Api:
         if ecosystem:
             body["ecosystem"] = ecosystem
         return self.ok("/advisories", "feed", body)
+
+    def exploit(self, advisory_id, day):
+        return self.ok(f"/advisories/{advisory_id}/exploited", "feed", {"day": day})
+
+    def change(self, deployment_id, day, **fields):
+        return self.ok(f"/deployments/{deployment_id}/changes", "ops", {"day": day, **fields})
 
     def scan(self, deployment_id, packages, day):
         """packages: (package, version) or (package, version, ecosystem) tuples."""
